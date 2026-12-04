@@ -1,0 +1,38 @@
+# Example Codex MCP configuration for a local DramaClaw CE checkout.
+#
+# Copy this block into ~/.codex/config.toml and replace /path/to/dramaclaw-ce
+# with your own local repository path. Do not commit your real ~/.codex/config.toml
+# or any machine-specific paths/tokens to this repository.
+
+[mcp_servers.dramaclaw]
+command = "/path/to/dramaclaw-ce/.venv/bin/python"
+args = ["/path/to/dramaclaw-ce/agent-kit/scripts/launch_mcp.py", "tools"]
+cwd = "/path/to/dramaclaw-ce"
+
+[mcp_servers.dramaclaw.env]
+DRAMACLAW_API_URL = "http://127.0.0.1:8780"
+DRAMACLAW_LOCAL_AGENT_TRUST = "1"
+DRAMACLAW_EXTERNAL_MCP = "1"
+DRAMACLAW_CODEX_COMPACT_SCHEMAS = "1"
+DRAMACLAW_USER = "local"
+
+# Optional Freezone context. Prefer passing project_id/canvas_id in tool calls
+# or letting the MCP server resolve the active canvas when possible.
+# DRAMACLAW_CHAT_SURFACE = "freezone"
+# DRAMACLAW_PROJECT_ID = "your-project-id"
+# DRAMACLAW_CANVAS_ID = "your-canvas-id"
+
+# On the API server, set DRAMACLAW_AGENT_CANVAS_EXECUTOR=server to enable server
+# execution and patch push. Supported node actions and workflows can run without
+# an open canvas. See docs/zh/guides/local-agent-mcp.md for supported actions.
+# In browser mode, set DRAMACLAW_CANVAS_PATCH_PUSH=1 for live sync across windows.
+# Explicitly disabling patch push conflicts with the server executor.
+
+[mcp_servers.dramaclaw_workflows]
+command = "/path/to/dramaclaw-ce/.venv/bin/python"
+args = ["/path/to/dramaclaw-ce/agent-kit/scripts/launch_mcp.py", "workflows"]
+cwd = "/path/to/dramaclaw-ce"
+
+[mcp_servers.dramaclaw_workflows.env]
+DRAMACLAW_USERNAME = "local"
+DRAMACLAW_CODEX_COMPACT_SCHEMAS = "1"
