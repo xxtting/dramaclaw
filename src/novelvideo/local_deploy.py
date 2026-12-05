@@ -147,6 +147,25 @@ def which(name: str) -> Optional[str]:
     return shutil.which(name)
 
 
+def env_has_node_runtime(env: dict[str, str]) -> bool:
+    """判断环境变量里能否找到 Node.js 运行时。
+
+    前端工具链（vite / pnpm）都依赖 node，缺失时应给出明确提示，
+    而不是让服务静默启动失败。
+    """
+    path_value = env.get("PATH", "")
+    if not path_value:
+        return False
+    sep = os.pathsep
+    for entry in path_value.split(sep):
+        if not entry:
+            continue
+        if os.path.isfile(os.path.join(entry, "node.exe")) or \
+           os.path.isfile(os.path.join(entry, "node")):
+            return True
+    return bool(shutil.which("node"))
+
+
 def resolve_cmd(cmd: list[str]) -> tuple[list[str], bool]:
     """把命令名解析为可直接 exec 的形式。
 
@@ -333,6 +352,8 @@ def check_tools(strict: bool = True) -> bool:
             log(f"  [ok] {name}")
         else:
             log(f"  [缺失] {name}（可选）—— {hint}", "warn")
+    if not env_has_node_runtime(dict(os.environ)):
+        log("  [缺失] Node.js 运行时不在 PATH 中，前端无法启动", "warn")
     return ok
 
 

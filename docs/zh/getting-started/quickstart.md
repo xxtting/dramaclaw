@@ -87,3 +87,4 @@ docker compose up -d --build api web
 
 - 完整部署/升级/备份:[自托管手册](../guides/self-hosting.md)
 - 接入自己的模型:[配置模型供应商](configuring-models.md)
+- **做二次开发 / 源码级调试**:见[本地开发环境部署](local-dev-deployment.md),一条命令 `novelvideo deploy run` 起好带热重载的前后端
