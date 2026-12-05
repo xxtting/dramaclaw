@@ -169,6 +169,29 @@ class TestCleanup:
         cleanup_stale(cfg)  # 不应抛异常
 
 
+class TestStopSemantics:
+    def test_stop_was_requested_detects_flag(self, cfg: DeployConfig) -> None:
+        from novelvideo.local_deploy import _stop_was_requested
+
+        cfg.log_dir.mkdir(parents=True, exist_ok=True)
+        assert _stop_was_requested(cfg) is False
+        (cfg.log_dir / "stop.requested").write_text("1", encoding="utf-8")
+        assert _stop_was_requested(cfg) is True
+
+    def test_missing_pid_file_alone_is_not_a_stop_signal(
+        self, cfg: DeployConfig,
+    ) -> None:
+        """服务尚未写盘时 pids.json 同样不存在，不能据此判定为主动停止。"""
+        from novelvideo.local_deploy import _stop_was_requested
+
+        cfg.log_dir.mkdir(parents=True, exist_ok=True)
+        assert _stop_was_requested(cfg) is False
+        (cfg.log_dir / "pids.json").write_text("{}", encoding="utf-8")
+        assert _stop_was_requested(cfg) is False
+        (cfg.log_dir / "pids.json").unlink()
+        assert _stop_was_requested(cfg) is False
+
+
 class TestEnvHelpers:
     def test_env_has_node_runtime_reports_truthfully(self) -> None:
         result = env_has_node_runtime(dict(os.environ))

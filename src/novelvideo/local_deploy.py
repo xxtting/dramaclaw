@@ -622,6 +622,13 @@ def stop_all(cfg: DeployConfig) -> int:
     """停止本项目的全部服务实例（含历史残留的孤儿进程）。"""
     stopped = 0
     pid_file = cfg.log_dir / "pids.json"
+    # 先写停止标记再杀进程：守护循环据此判断"这是主动停止"而非崩溃
+    stop_flag = cfg.log_dir / "stop.requested"
+    try:
+        stop_flag.parent.mkdir(parents=True, exist_ok=True)
+        stop_flag.write_text(str(time.time()), encoding="utf-8")
+    except OSError:
+        pass
     if pid_file.exists():
         try:
             info = json.loads(pid_file.read_text(encoding="utf-8"))
@@ -1016,6 +1023,11 @@ def _deploy_inline(cfg: DeployConfig) -> int:
 
     # 清理上一次部署的残留进程，避免端口被占导致新实例起不来
     cleanup_stale(cfg)
+    # 清掉上一次的停止标记，避免误判本次为"主动停止"
+    try:
+        (cfg.log_dir / "stop.requested").unlink(missing_ok=True)
+    except OSError:
+        pass
 
     # 端口检查
     if port_in_use(cfg.host, cfg.api_port):
@@ -1077,9 +1089,15 @@ def _deploy_inline(cfg: DeployConfig) -> int:
         while True:
             time.sleep(2)
             if api_proc.poll() is not None:
+                if _stop_was_requested(cfg):
+                    log("服务已被停止", "ok")
+                    return 0
                 log(f"API 进程退出（code={api_proc.returncode}）", "error")
                 return 7
             if fe_proc is not None and fe_proc.poll() is not None:
+                if _stop_was_requested(cfg):
+                    log("服务已被停止", "ok")
+                    return 0
                 log(f"前端进程退出（code={fe_proc.returncode}）", "error")
                 return 8
     except KeyboardInterrupt:
@@ -1088,3 +1106,13 @@ def _deploy_inline(cfg: DeployConfig) -> int:
         stop_processes([api_proc, fe_proc])
         log("已停止", "ok")
     return 0
+
+
+def _stop_was_requested(cfg: DeployConfig) -> bool:
+    """判断服务是否被 ``deploy stop`` 主动停止。
+
+    以停止标记文件为准：``deploy stop`` 会先写标记再杀进程，守护循环
+    看到标记即认为这是主动停止，而非服务意外崩溃。
+    不能用 "pids.json 不存在" 作判据——服务尚未写盘时它同样不存在。
+    """
+    return (cfg.log_dir / "stop.requested").exists()
