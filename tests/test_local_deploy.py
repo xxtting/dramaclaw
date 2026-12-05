@@ -120,6 +120,25 @@ class TestPortHelpers:
         # 关闭后该端口应可用
         assert port_in_use("127.0.0.1", port) is False
 
+    def test_port_in_use_uses_bind_not_connect(self) -> None:
+        """僵尸 socket 会接受连接但不可 bind，不能据此判定端口被占用。"""
+        import socket
+
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        port = listener.getsockname()[1]
+        try:
+            # 连接到它（模拟僵尸 socket 的表现）
+            client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            client.connect(("127.0.0.1", port))
+            client.close()
+        except OSError:
+            pass
+        # 真正占用时 bind 必须失败
+        assert port_in_use("127.0.0.1", port) is True
+        listener.close()
+
     def test_find_free_port_avoids_occupied(self) -> None:
         import socket
 

@@ -25,6 +25,7 @@ from novelvideo.local_deploy import (
     prepare_dirs,
     resolve_chat_backend,
     status,
+    stop_all,
     write_pids,
 )
 
@@ -134,30 +135,8 @@ def deploy_stop(
     root: Optional[str] = typer.Option(None, "--root", "-r", help="项目根目录"),
     data_root: Optional[str] = typer.Option(None, "--data-root", help="数据目录"),
 ) -> None:
-    """停止由 deploy 启动的本地服务。"""
-    import os
-    import signal
-    import subprocess
-
+    """停止由 deploy 启动的本地服务（含历史残留进程）。"""
     project_root = _resolve_root(root)
     data = Path(data_root).resolve() if data_root else project_root / ".local-data"
-    pid_file = data / "logs" / "pids.json"
-    if not pid_file.exists():
-        log("未找到 pids.json，可能没有正在运行的服务。", "warn")
-        raise typer.Exit(1)
-
-    info = json.loads(pid_file.read_text(encoding="utf-8"))
-    for key in ("api", "frontend"):
-        pid = info.get(key)
-        if not pid:
-            continue
-        if os.name == "nt":
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
-        else:
-            try:
-                os.kill(pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-        log(f"已停止 {key} (pid={pid})", "ok")
-    pid_file.unlink(missing_ok=True)
-    log("全部服务已停止", "ok")
+    cfg = DeployConfig(root=project_root, data_root=data)
+    stop_all(cfg)

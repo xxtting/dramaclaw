@@ -263,10 +263,23 @@ def _extract_batch_exe(batch_path: str) -> Optional[str]:
 
 
 def port_in_use(host: str, port: int) -> bool:
-    """检测端口是否已被占用。"""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.settimeout(0.6)
-        return sock.connect_ex((host, port)) == 0
+    """检测端口是否已被占用。
+
+    注意：不能用 connect 探测——进程退出后残留的僵尸 socket 仍会接受连接，
+    造成"端口被占用"的误判，进而让部署顺延到用不上的端口。这里改为
+    **尝试 bind**：只有 bind 失败才说明端口真的被占用。
+    """
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.bind((host, port))
+        return False
+    except OSError:
+        return True
+    finally:
+        try:
+            sock.close()
+        except OSError:
+            pass
 
 
 def find_free_port(host: str, preferred: int, tries: int = 20) -> int:
@@ -279,6 +292,12 @@ def find_free_port(host: str, preferred: int, tries: int = 20) -> int:
 
 
 def http_ok(url: str, timeout: float = 2.0) -> bool:
+    """探测 HTTP 服务是否可达。
+
+    只要能收到 HTTP 响应就认为服务在（4xx 也算），因为不同健康检查端点
+    的状态码可能不同。端口是否被占用由 ``port_in_use`` 用 bind 语义判断，
+    两者职责分开。
+    """
     try:
         with urllib.request.urlopen(url, timeout=timeout) as resp:
             return 200 <= resp.status < 500
@@ -599,38 +618,148 @@ def stop_processes(procs: Iterable[Optional[subprocess.Popen]]) -> None:
             pass
 
 
+def stop_all(cfg: DeployConfig) -> int:
+    """停止本项目的全部服务实例（含历史残留的孤儿进程）。"""
+    stopped = 0
+    pid_file = cfg.log_dir / "pids.json"
+    if pid_file.exists():
+        try:
+            info = json.loads(pid_file.read_text(encoding="utf-8"))
+        except Exception:
+            info = {}
+        for key in ("api", "frontend"):
+            pid = info.get(key)
+            if pid and _kill_tree(int(pid)):
+                log(f"已停止 {key} (pid={pid})", "ok")
+                stopped += 1
+        pid_file.unlink(missing_ok=True)
+    for pid, _cmd in _find_dramaclaw_processes():
+        if _kill_tree(pid):
+            log(f"已停止残留进程 (pid={pid})", "ok")
+            stopped += 1
+    if not stopped:
+        log("没有正在运行的服务", "warn")
+    else:
+        log("全部服务已停止", "ok")
+    return stopped
+
+
 def kill_port_listener(host: str, port: int) -> bool:
-    """杀掉占用指定端口的进程。返回是否真的杀了东西。"""
+    """杀掉占用指定端口的进程。返回是否真的杀了东西。
+
+    Windows 上优先用 ``netstat`` 拿 PID（不依赖 WMI 枚举，不会被权限或
+    会话边界过滤掉），再 ``taskkill /T`` 连同子进程一起结束。
+    """
     if not IS_WINDOWS:
         return False
+    pids = _pids_listening_on(port)
+    killed = False
+    for pid in pids:
+        if _kill_tree(pid):
+            killed = True
+        else:
+            # 进程本身已消失（父进程退出留下的记录），清理其孤儿子进程
+            orphans = _kill_orphans_of(pid)
+            if orphans:
+                killed = True
+                # 孤儿子进程被杀后端口会释放，稍后再确认一次
+                time.sleep(0.5)
+                for orphan in orphans:
+                    _kill_orphans_of(orphan)
+    if not killed:
+        # 退路：用 PowerShell 按连接对象定位
+        try:
+            result = subprocess.run(
+                ["powershell", "-NoProfile", "-Command",
+                 f"(Get-NetTCPConnection -LocalPort {port} -State Listen "
+                 f"-ErrorAction SilentlyContinue).OwningProcess | "
+                 f"ForEach-Object {{ Stop-Process -Id $_ -Force "
+                 f"-ErrorAction SilentlyContinue }}"],
+                capture_output=True, text=True, timeout=30,
+            )
+            killed = bool(result.stdout and result.stdout.strip())
+        except Exception:
+            pass
+    return killed
+
+
+def _pids_listening_on(port: int) -> list[int]:
+    """返回监听指定端口的所有进程 PID（跨会话可见）。
+
+    同时把监听进程的**父进程**也纳入候选：uvicorn --reload 的 worker
+    才是真正持有 socket 的进程，而 netstat 有时只报父进程。
+    """
+    pids: list[int] = []
+    if IS_WINDOWS:
+        try:
+            result = subprocess.run(["netstat", "-ano"], capture_output=True,
+                                    text=True, timeout=30, errors="replace")
+            for line in (result.stdout or "").splitlines():
+                if f":{port} " not in line or "LISTENING" not in line:
+                    continue
+                parts = line.split()
+                if parts and parts[-1].isdigit():
+                    pid = int(parts[-1])
+                    if pid and pid not in pids:
+                        pids.append(pid)
+        except Exception:
+            pass
+    # 补充父进程与子孙进程
+    extra: list[int] = []
+    for pid in list(pids):
+        extra.extend(_related_pids(pid))
+    for pid in extra:
+        if pid not in pids:
+            pids.append(pid)
+    return pids
+
+
+def _related_pids(pid: int) -> list[int]:
+    """返回与 pid 有父子关系的其他进程 PID。"""
+    related: list[int] = []
     try:
-        result = subprocess.run(
-            ["powershell", "-NoProfile", "-Command",
-             f"(Get-NetTCPConnection -LocalPort {port} -State Listen "
-             f"-ErrorAction SilentlyContinue).OwningProcess | "
-             f"ForEach-Object {{ Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }}"],
-            capture_output=True, text=True, timeout=30,
-        )
-        return bool(result.stdout and result.stdout.strip())
+        if IS_WINDOWS:
+            result = subprocess.run(
+                ["powershell", "-NoProfile", "-Command",
+                 f"$p = Get-CimInstance Win32_Process -Filter 'ProcessId={pid}'; "
+                 f"if ($p) {{ $p.ParentProcessId }}; "
+                 f"Get-CimInstance Win32_Process | "
+                 f"Where-Object {{ $_.ParentProcessId -eq {pid} }} | "
+                 f"ForEach-Object {{ $_.ProcessId }}"],
+                capture_output=True, text=True, timeout=45,
+            )
+            for line in (result.stdout or "").splitlines():
+                line = line.strip()
+                if line.isdigit():
+                    related.append(int(line))
+        else:
+            result = subprocess.run(["ps", "-eo", "pid,ppid"], capture_output=True,
+                                    text=True, timeout=30)
+            for line in (result.stdout or "").splitlines()[1:]:
+                parts = line.split()
+                if len(parts) == 2 and parts[1].isdigit():
+                    if int(parts[1]) == pid:
+                        related.append(int(parts[0]))
+                    elif int(parts[0]) == pid:
+                        related.append(int(parts[1]))
     except Exception:
-        return False
+        pass
+    return related
 
 
 def cleanup_stale(cfg: DeployConfig) -> None:
     """清理上一次部署留下的残留进程与端口占用。
 
     上次若被强杀（Ctrl+C / 任务管理器），vite / uvicorn 的子进程可能仍在
-    运行并占着端口，导致新实例起不来。这里按端口定位并清理。
+    运行并占着端口，导致新实例起不来。这里按两条线索清理：
+
+    1. ``pids.json`` 里记录的进程
+    2. 按命令行特征识别的孤儿进程（``novelvideo.cli api`` / vite dev），
+       以及占用目标端口的监听进程
     """
-    killed = []
-    for label, port in (("API", cfg.api_port), ("前端", cfg.fe_port)):
-        if port_in_use(cfg.host, port):
-            if kill_port_listener(cfg.host, port):
-                killed.append(f"{label}({port})")
-    if killed:
-        log(f"已清理残留进程占用端口: {', '.join(killed)}")
-        time.sleep(2)
-    # 同时清掉 pids.json 里记录但可能已失效的进程
+    killed: list[str] = []
+
+    # 1) pids.json 记录的进程
     pid_file = cfg.log_dir / "pids.json"
     if pid_file.exists():
         try:
@@ -641,15 +770,123 @@ def cleanup_stale(cfg: DeployConfig) -> None:
             pid = info.get(key)
             if not pid:
                 continue
-            if IS_WINDOWS:
-                subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
-                               capture_output=True)
-            else:
-                try:
-                    os.kill(int(pid), signal.SIGTERM)
-                except Exception:
-                    pass
+            if _kill_tree(int(pid)):
+                killed.append(f"{key}(pid={pid})")
         pid_file.unlink(missing_ok=True)
+
+    # 2) 按命令行特征找孤儿进程
+    for pid, cmd in _find_dramaclaw_processes():
+        if _kill_tree(pid):
+            killed.append(f"孤儿进程({pid})")
+
+    # 3) 占用目标端口的监听进程
+    for label, port in (("API", cfg.api_port), ("前端", cfg.fe_port)):
+        if port_in_use(cfg.host, port):
+            if kill_port_listener(cfg.host, port):
+                killed.append(f"{label}(端口{port})")
+
+    # 4) 扫描本项目可能用到的相邻端口，清掉历史遗留的孤儿实例
+    for label, base in (("API", cfg.api_port), ("前端", cfg.fe_port)):
+        for port in range(base, base + 10):
+            if port == base:
+                continue
+            if port_in_use(cfg.host, port) and kill_port_listener(cfg.host, port):
+                killed.append(f"孤儿{label}(端口{port})")
+
+    if killed:
+        log(f"已清理残留: {', '.join(killed)}")
+        time.sleep(2)
+
+
+def _find_dramaclaw_processes() -> list[tuple[int, str]]:
+    """查找属于本项目的孤儿进程，返回 (pid, 命令行) 列表。"""
+    markers = ("novelvideo.cli api", "novelvideo.api.app", "vite.js",
+               "vite/bin/vite", "pnpm.mjs")
+    found: list[tuple[int, str]] = []
+    try:
+        if IS_WINDOWS:
+            result = subprocess.run(
+                ["powershell", "-NoProfile", "-Command",
+                 "Get-CimInstance Win32_Process | "
+                 "Where-Object { $_.CommandLine -like '*novelvideo.cli api*' "
+                 "-or $_.CommandLine -like '*vite*bin*vite.js*' "
+                 "-or $_.CommandLine -like '*pnpm.mjs*dev*' } | "
+                 "ForEach-Object { \"$($_.ProcessId)`t$($_.CommandLine)\" }"],
+                capture_output=True, text=True, timeout=45,
+            )
+            for line in (result.stdout or "").splitlines():
+                if "\t" not in line:
+                    continue
+                pid_s, _, cmd = line.partition("\t")
+                if pid_s.strip().isdigit():
+                    found.append((int(pid_s.strip()), cmd))
+        else:
+            result = subprocess.run(["ps", "-eo", "pid,args"],
+                                    capture_output=True, text=True, timeout=30)
+            for line in (result.stdout or "").splitlines()[1:]:
+                parts = line.strip().split(None, 1)
+                if len(parts) == 2 and parts[0].isdigit():
+                    cmd = parts[1]
+                    if any(m in cmd for m in markers):
+                        found.append((int(parts[0]), cmd))
+    except Exception:
+        return found
+    # 排除当前进程自身
+    me = os.getpid()
+    return [(pid, cmd) for pid, cmd in found if pid != me]
+
+
+def _kill_tree(pid: int) -> bool:
+    """终止进程及其子进程树。"""
+    try:
+        if IS_WINDOWS:
+            result = subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(pid)],
+                capture_output=True, timeout=30,
+            )
+            return result.returncode == 0
+        os.kill(pid, signal.SIGTERM)
+        return True
+    except Exception:
+        return False
+
+
+def _kill_orphans_of(pid: int) -> list[int]:
+    """杀掉父进程已退出、但自身仍在运行的孤儿子进程。
+
+    uvicorn --reload 会 fork 一个 worker 子进程；父进程被强杀后，worker
+    会变成孤儿并继续持有监听端口，导致端口永远"被占用"却找不到进程。
+    """
+    killed: list[int] = []
+    try:
+        if IS_WINDOWS:
+            result = subprocess.run(
+                ["powershell", "-NoProfile", "-Command",
+                 f"Get-CimInstance Win32_Process | "
+                 f"Where-Object {{ $_.ParentProcessId -eq {pid} }} | "
+                 f"ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force "
+                 f"-ErrorAction SilentlyContinue; $_.ProcessId }}"],
+                capture_output=True, text=True, timeout=45,
+            )
+            for line in (result.stdout or "").splitlines():
+                line = line.strip()
+                if line.isdigit():
+                    killed.append(int(line))
+        else:
+            result = subprocess.run(["ps", "-eo", "pid,ppid"], capture_output=True,
+                                    text=True, timeout=30)
+            for line in (result.stdout or "").splitlines()[1:]:
+                parts = line.split()
+                if len(parts) == 2 and parts[1].isdigit() and int(parts[1]) == pid:
+                    child = int(parts[0])
+                    try:
+                        os.kill(child, signal.SIGTERM)
+                        killed.append(child)
+                    except Exception:
+                        pass
+    except Exception:
+        pass
+    return killed
 
 
 def write_pids(cfg: DeployConfig, api: Optional[subprocess.Popen],
