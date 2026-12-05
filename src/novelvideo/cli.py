@@ -12,6 +12,7 @@ from rich.progress import Progress, SpinnerColumn, TextColumn
 
 from novelvideo.backup.cli import backup_app
 from novelvideo.cognee import CogneeStore
+from novelvideo.local_deploy_cli import deploy_app
 from novelvideo.config import ensure_project_dirs
 from novelvideo.workflows.script_writing import create_script_writing_workflow
 from novelvideo.generators import (
@@ -24,6 +25,7 @@ from novelvideo.generators.video_composer import normalize_video_title
 
 app = typer.Typer(name="novelvideo", help="小说解说视频自动生成系统（Cognee 版）")
 app.add_typer(backup_app, name="backup")
+app.add_typer(deploy_app, name="deploy")
 console = Console()
 
 # nest_asyncio 延迟应用标记
