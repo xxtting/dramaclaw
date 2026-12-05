@@ -640,7 +640,7 @@ def stop_all(cfg: DeployConfig) -> int:
                 log(f"已停止 {key} (pid={pid})", "ok")
                 stopped += 1
         pid_file.unlink(missing_ok=True)
-    for pid, _cmd in _find_dramaclaw_processes():
+    for pid, _cmd in _find_orphan_processes(cfg.root):
         if _kill_tree(pid):
             log(f"已停止残留进程 (pid={pid})", "ok")
             stopped += 1
@@ -755,18 +755,18 @@ def _related_pids(pid: int) -> list[int]:
 
 
 def cleanup_stale(cfg: DeployConfig) -> None:
-    """清理上一次部署留下的残留进程与端口占用。
+    """清理上一次部署留下的残留进程。
 
-    上次若被强杀（Ctrl+C / 任务管理器），vite / uvicorn 的子进程可能仍在
-    运行并占着端口，导致新实例起不来。这里按两条线索清理：
+    上次若被强杀（Ctrl+C / 任务管理器），vite / uvicorn 的子进程会变成
+    孤儿并继续占着端口，导致新实例起不来。
 
-    1. ``pids.json`` 里记录的进程
-    2. 按命令行特征识别的孤儿进程（``novelvideo.cli api`` / vite dev），
-       以及占用目标端口的监听进程
+    **只清理孤儿**：父进程已死、自己还在跑的进程属于残留，可以安全终止；
+    父进程仍存活的进程是另一个**正常运行中**的实例，不能误杀——那种情况
+    由部署流程顺延端口来处理。
     """
     killed: list[str] = []
 
-    # 1) pids.json 记录的进程
+    # 1) pids.json 记录的进程（当前 data_root 自己的实例）
     pid_file = cfg.log_dir / "pids.json"
     if pid_file.exists():
         try:
@@ -781,35 +781,59 @@ def cleanup_stale(cfg: DeployConfig) -> None:
                 killed.append(f"{key}(pid={pid})")
         pid_file.unlink(missing_ok=True)
 
-    # 2) 按命令行特征找孤儿进程
-    for pid, cmd in _find_dramaclaw_processes():
+    # 2) 找孤儿进程（父进程已死、自己还在跑）
+    for pid, _cmd in _find_orphan_processes(cfg.root):
         if _kill_tree(pid):
             killed.append(f"孤儿进程({pid})")
-
-    # 3) 占用目标端口的监听进程
-    for label, port in (("API", cfg.api_port), ("前端", cfg.fe_port)):
-        if port_in_use(cfg.host, port):
-            if kill_port_listener(cfg.host, port):
-                killed.append(f"{label}(端口{port})")
-
-    # 4) 扫描本项目可能用到的相邻端口，清掉历史遗留的孤儿实例
-    for label, base in (("API", cfg.api_port), ("前端", cfg.fe_port)):
-        for port in range(base, base + 10):
-            if port == base:
-                continue
-            if port_in_use(cfg.host, port) and kill_port_listener(cfg.host, port):
-                killed.append(f"孤儿{label}(端口{port})")
 
     if killed:
         log(f"已清理残留: {', '.join(killed)}")
         time.sleep(2)
 
 
-def _find_dramaclaw_processes() -> list[tuple[int, str]]:
-    """查找属于本项目的孤儿进程，返回 (pid, 命令行) 列表。"""
+def _find_orphan_processes(scope: Optional[Path] = None) -> list[tuple[int, str]]:
+    """查找父进程已死、自己却还在运行的孤儿进程。
+
+    上一轮部署被强杀时，uvicorn / vite 的子进程会变成孤儿并继续持有
+    监听端口。反过来，若父进程还活着，说明那是另一个**正常运行中**的
+    实例，不应误杀——那种情况应改为顺延端口。
+    """
+    live_pids: set[int] = set()
+    try:
+        if IS_WINDOWS:
+            result = subprocess.run(
+                ["powershell", "-NoProfile", "-Command",
+                 "(Get-CimInstance Win32_Process).ProcessId"],
+                capture_output=True, text=True, timeout=45,
+            )
+            for line in (result.stdout or "").splitlines():
+                line = line.strip()
+                if line.isdigit():
+                    live_pids.add(int(line))
+        else:
+            result = subprocess.run(["ps", "-eo", "pid"], capture_output=True,
+                                    text=True, timeout=30)
+            for line in (result.stdout or "").splitlines()[1:]:
+                line = line.strip()
+                if line.isdigit():
+                    live_pids.add(int(line))
+    except Exception:
+        live_pids = set()
+
+    orphans: list[tuple[int, str]] = []
+    for pid, parent, cmd in _find_dramaclaw_processes_with_parent(scope):
+        if parent and parent not in live_pids:
+            orphans.append((pid, cmd))
+    return orphans
+
+
+def _find_dramaclaw_processes_with_parent(
+    scope: Optional[Path] = None,
+) -> list[tuple[int, int, str]]:
+    """返回 (pid, parent_pid, 命令行) 三元组列表。"""
     markers = ("novelvideo.cli api", "novelvideo.api.app", "vite.js",
                "vite/bin/vite", "pnpm.mjs")
-    found: list[tuple[int, str]] = []
+    found: list[tuple[int, int, str]] = []
     try:
         if IS_WINDOWS:
             result = subprocess.run(
@@ -817,30 +841,38 @@ def _find_dramaclaw_processes() -> list[tuple[int, str]]:
                  "Get-CimInstance Win32_Process | "
                  "Where-Object { $_.CommandLine -like '*novelvideo.cli api*' "
                  "-or $_.CommandLine -like '*vite*bin*vite.js*' "
-                 "-or $_.CommandLine -like '*pnpm.mjs*dev*' } | "
-                 "ForEach-Object { \"$($_.ProcessId)`t$($_.CommandLine)\" }"],
+                 "-or $_.CommandName -like '*pnpm.mjs*dev*' } | "
+                 "ForEach-Object { \"$($_.ProcessId)`t$($_.ParentProcessId)`t"
+                 "$($_.CommandLine)\" }"],
                 capture_output=True, text=True, timeout=45,
             )
             for line in (result.stdout or "").splitlines():
-                if "\t" not in line:
+                parts = line.split("\t")
+                if len(parts) < 3 or not parts[0].strip().isdigit():
                     continue
-                pid_s, _, cmd = line.partition("\t")
-                if pid_s.strip().isdigit():
-                    found.append((int(pid_s.strip()), cmd))
+                pid = int(parts[0].strip())
+                parent = int(parts[1].strip()) if parts[1].strip().isdigit() else 0
+                found.append((pid, parent, parts[2]))
         else:
-            result = subprocess.run(["ps", "-eo", "pid,args"],
+            result = subprocess.run(["ps", "-eo", "pid,ppid,args"],
                                     capture_output=True, text=True, timeout=30)
             for line in (result.stdout or "").splitlines()[1:]:
-                parts = line.strip().split(None, 1)
-                if len(parts) == 2 and parts[0].isdigit():
-                    cmd = parts[1]
+                parts = line.strip().split(None, 2)
+                if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+                    cmd = parts[2]
                     if any(m in cmd for m in markers):
-                        found.append((int(parts[0]), cmd))
+                        found.append((int(parts[0]), int(parts[1]), cmd))
     except Exception:
         return found
-    # 排除当前进程自身
     me = os.getpid()
-    return [(pid, cmd) for pid, cmd in found if pid != me]
+    result_triples = [t for t in found if t[0] != me]
+    if scope is not None:
+        needle = str(Path(scope)).replace("\\", "/").lower()
+        result_triples = [
+            t for t in result_triples
+            if needle in t[2].replace("\\", "/").lower()
+        ]
+    return result_triples
 
 
 def _kill_tree(pid: int) -> bool:

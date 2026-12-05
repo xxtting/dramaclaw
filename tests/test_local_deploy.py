@@ -192,6 +192,34 @@ class TestStopSemantics:
         assert _stop_was_requested(cfg) is False
 
 
+class TestProcessScoping:
+    """多实例共存时不得误杀其他实例。"""
+
+    def test_orphan_detection_requires_dead_parent(self) -> None:
+        """父进程仍存活的进程不是孤儿，不应被清理。"""
+        from novelvideo.local_deploy import _find_orphan_processes
+
+        # 当前测试进程自身是存活的，命令行里不含 dramaclaw 标记，
+        # 因此不应出现在孤儿列表中
+        orphans = _find_orphan_processes(None)
+        assert os.getpid() not in [pid for pid, _ in orphans]
+
+    def test_process_scope_filters_by_path(self) -> None:
+        """scope 限定后只返回命令行包含该路径的进程。"""
+        from novelvideo.local_deploy import _find_dramaclaw_processes_with_parent
+
+        scope = Path("E:/definitely-not-a-real-project-path")
+        assert _find_dramaclaw_processes_with_parent(scope) == []
+
+    def test_process_scope_accepts_own_root(self) -> None:
+        """项目自身路径能匹配到本项目的进程。"""
+        from novelvideo.local_deploy import _find_dramaclaw_processes_with_parent
+
+        found = _find_dramaclaw_processes_with_parent(ROOT)
+        # 只断言调用不会异常；具体进程取决于环境
+        assert isinstance(found, list)
+
+
 class TestEnvHelpers:
     def test_env_has_node_runtime_reports_truthfully(self) -> None:
         result = env_has_node_runtime(dict(os.environ))
