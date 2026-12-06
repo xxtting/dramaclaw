@@ -7,7 +7,11 @@ import {
   readComfyUIModelName,
   readComfyUIWorkflows,
 } from "@/lib/comfyui-workflow-config";
-import { HYBRID_COMFYUI_WORKFLOWS } from "@/lib/comfyui-templates";
+import {
+  COMFYUI_WORKFLOW_TEMPLATES,
+  HYBRID_COMFYUI_WORKFLOWS,
+} from "@/lib/comfyui-templates";
+import { MINIMAX_H3_SLA_4STEP_WORKFLOW } from "@/lib/comfyui-template-sla";
 
 describe("readComfyUIWorkflows", () => {
   it("reads workflow_routes", () => {
@@ -112,5 +116,87 @@ describe("HYBRID_COMFYUI_WORKFLOWS", () => {
       expect(classes, id).toContain("CLIPLoader");
       expect(classes, id).toContain("VAELoader");
     }
+  });
+});
+describe("MINIMAX_H3_SLA_4STEP_WORKFLOW", () => {
+  const workflow = MINIMAX_H3_SLA_4STEP_WORKFLOW;
+  const nodes = Object.values(workflow) as Array<{
+    class_type: string;
+    inputs: Record<string, unknown>;
+  }>;
+
+  it("keeps all 21 nodes of the source workflow", () => {
+    expect(Object.keys(workflow)).toHaveLength(21);
+  });
+
+  it("schedules exactly 4 steps", () => {
+    const scheduler = nodes.find((node) => node.class_type === "BasicScheduler");
+    expect(scheduler?.inputs).toMatchObject({ scheduler: "simple", steps: 4 });
+  });
+
+  it("wires the sparse attention node into the model chain", () => {
+    const sla = nodes.find((node) => node.class_type === "H3SLAAttention");
+    expect(sla?.inputs).toMatchObject({ sparsity_ratio: 0.9, block_size: "64" });
+    const unetId = Object.keys(workflow).find(
+      (key) => workflow[key].class_type === "UNETLoader",
+    );
+    expect(String((sla?.inputs?.model as unknown[])[0])).toBe(unetId);
+  });
+
+  it("points at the MiniMax H3 model files", () => {
+    const names = nodes
+      .filter((node) => node.class_type.endsWith("Loader"))
+      .flatMap((node) =>
+        Object.entries(node.inputs ?? {})
+          .filter(([key]) => key.endsWith("_name"))
+          .map(([, value]) => value),
+      );
+    expect(names).toContain(
+      "minimax_h3_fused_refdelta_r1024_turbo8_mystic07_int8_convrot.safetensors",
+    );
+    expect(names).toContain("qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors");
+    expect(names).toContain("minimax_h3_video_vae_int8_convrot.safetensors");
+  });
+
+  it("connects the sampler to noise, guider, sampler, sigmas and latents", () => {
+    const sampler = nodes.find((node) => node.class_type === "SamplerCustomAdvanced");
+    const inputs = sampler?.inputs as Record<string, unknown>;
+    for (const key of ["noise", "guider", "sampler", "sigmas", "latent_image"]) {
+      expect(Array.isArray(inputs?.[key]), key).toBe(true);
+    }
+  });
+
+  it("every link points at an existing node", () => {
+    for (const node of nodes) {
+      for (const value of Object.values(node.inputs ?? {})) {
+        if (!Array.isArray(value)) continue;
+        const [originId] = value as [string | number];
+        expect(workflow[String(originId)], `link -> ${originId}`).toBeDefined();
+      }
+    }
+  });
+});
+
+describe("COMFYUI_WORKFLOW_TEMPLATES", () => {
+  it("offers the standard and the 4-step SLA templates", () => {
+    const ids = COMFYUI_WORKFLOW_TEMPLATES.map((item) => item.id);
+    expect(ids).toContain("minimax-h3-standard");
+    expect(ids).toContain("minimax-h3-sla-4step");
+  });
+
+  it("every template carries a model name and at least one workflow", () => {
+    for (const template of COMFYUI_WORKFLOW_TEMPLATES) {
+      expect(template.model).toBeTruthy();
+      expect(Object.keys(template.workflows).length).toBeGreaterThan(0);
+      expect(template.label).toBeTruthy();
+      expect(template.hint).toBeTruthy();
+    }
+  });
+
+  it("the SLA template ships the 4-step workflow", () => {
+    const sla = COMFYUI_WORKFLOW_TEMPLATES.find(
+      (item) => item.id === "minimax-h3-sla-4step",
+    );
+    expect(Object.keys(sla?.workflows ?? {})).toEqual(["minimax_h3_4step_sla"]);
   });
 });

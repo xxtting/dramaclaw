@@ -8463,7 +8463,8 @@
           "features": "기능별 모델 저장",
           "embedding": "임베딩 저장",
           "media": "미디어 모델 저장"
-        }
+        },
+        "comfyTemplateSelect": "워크플로 템플릿 선택"
       },
       "channelModels": {
         "fetch": "모델 가져오기",

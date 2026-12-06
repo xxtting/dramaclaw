@@ -8587,7 +8587,8 @@
           "features": "Guardar modelos de funcionalidades",
           "embedding": "Guardar embedding",
           "media": "Guardar modelos multimédia"
-        }
+        },
+        "comfyTemplateSelect": "Escolher um modelo de fluxo de trabalho"
       },
       "channelModels": {
         "fetch": "Obter modelos",

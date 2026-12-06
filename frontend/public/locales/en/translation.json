@@ -8463,7 +8463,8 @@
           "features": "Save feature models",
           "embedding": "Save embedding",
           "media": "Save media models"
-        }
+        },
+        "comfyTemplateSelect": "Choose a workflow template"
       },
       "channelModels": {
         "fetch": "Fetch models",

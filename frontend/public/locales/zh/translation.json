@@ -8463,7 +8463,8 @@
           "features": "保存业务模型",
           "embedding": "保存 Embedding",
           "media": "保存媒体模型"
-        }
+        },
+        "comfyTemplateSelect": "选择工作流模板"
       },
       "channelModels": {
         "fetch": "获取模型列表",

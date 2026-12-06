@@ -126,7 +126,7 @@ import { AgentKeySettings } from "./agent-key-settings";
 import { AgentLlmPanel } from "./agent-llm-panel";
 import { ComfyUiModelReference } from "./comfyui-model-reference";
 import { ComfyUiTemplateCard } from "./comfyui-template-card";
-import { HYBRID_COMFYUI_WORKFLOWS } from "@/lib/comfyui-templates";
+import { COMFYUI_WORKFLOW_TEMPLATES } from "@/lib/comfyui-templates";
 import { insertModelIntoWorkflow } from "@/lib/comfyui-workflow-model";
 import {
   buildComfyUIWorkflowRoutes,
@@ -610,7 +610,7 @@ function ModelConfigSection({ open }: { open: boolean }) {
                 newApiBaseUrl={customBaseUrl}
                 database={customDatabase}
               />
-              <ComfyUiTemplateCard template={HYBRID_COMFYUI_WORKFLOWS} />
+              <ComfyUiTemplateCard templates={COMFYUI_WORKFLOW_TEMPLATES} />
               <div className="mt-5">
                 <Tabs
                   value={customLlmMode}
@@ -654,8 +654,8 @@ function ModelConfigSection({ open }: { open: boolean }) {
               </summary>
               <div className="border-t border-border/70 px-3 pb-4">
                 <ComfyUiTemplateCard
-                  template={HYBRID_COMFYUI_WORKFLOWS}
-                  className="mt-3 flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2.5"
+                  templates={COMFYUI_WORKFLOW_TEMPLATES}
+                  className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2.5"
                 />
                 <FeatureModelsBlock
                   newApiBaseUrl={customBaseUrl}

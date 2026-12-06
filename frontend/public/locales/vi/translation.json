@@ -8076,7 +8076,8 @@
           "features": "Lưu model theo tính năng",
           "embedding": "Lưu embedding",
           "media": "Lưu model media"
-        }
+        },
+        "comfyTemplateSelect": "Chọn mẫu luồng công việc"
       },
       "channelModels": {
         "fetch": "Lấy danh sách model",

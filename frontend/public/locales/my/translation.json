@@ -8463,7 +8463,8 @@
           "features": "feature model များကို သိမ်းရန်",
           "embedding": "embedding ကို သိမ်းရန်",
           "media": "media model များကို သိမ်းရန်"
-        }
+        },
+        "comfyTemplateSelect": "Pilih templat aliran kerja"
       },
       "channelModels": {
         "fetch": "model များကို ရယူရန်",

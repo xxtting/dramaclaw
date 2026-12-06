@@ -12,6 +12,8 @@
  * —— 加载模板后用「引用 ComfyUI 模型」拉一次清单，点对应模型即可替换掉
  * 节点里的文件名。
  */
+import { MINIMAX_H3_SLA_4STEP_WORKFLOW } from "./comfyui-template-sla";
+
 
 function comfyNode(classType: string, inputs: Record<string, unknown>) {
   return { inputs, class_type: classType };
@@ -205,3 +207,38 @@ export const HYBRID_COMFYUI_WORKFLOWS: {
     minimax_h3_r2v: minimaxH3ReferenceWorkflow(),
   },
 };
+
+/** 一个可选的 ComfyUI 工作流模板。 */
+export interface ComfyUiWorkflowTemplate {
+  id: string;
+  /** 界面显示名。 */
+  label: string;
+  /** 一句话说明这个模板的特点。 */
+  hint: string;
+  /** DramaClaw 侧的模型名（渠道的路由名）。 */
+  model: string;
+  /** 工作流 id → API Format 工作流。 */
+  workflows: Record<string, Record<string, unknown>>;
+}
+
+/**
+ * 可选的工作流模板。
+ *
+ * 用户在「载入模板」时选一个；每个模板写进 ComfyUI 渠道的工作流路由。
+ */
+export const COMFYUI_WORKFLOW_TEMPLATES: ComfyUiWorkflowTemplate[] = [
+  {
+    id: "minimax-h3-standard",
+    label: "MiniMax H3 标准",
+    hint: "文生视频 / 首帧生视频 / 多参考生视频三套完整工作流。",
+    model: "MiniMax-H3-local",
+    workflows: HYBRID_COMFYUI_WORKFLOWS.workflows,
+  },
+  {
+    id: "minimax-h3-sla-4step",
+    label: "MiniMax H3 4-step SLA",
+    hint: "4 步调度 + 稀疏注意力，显存和耗时更低，适合快速出片。",
+    model: "MiniMax-H3-local",
+    workflows: { minimax_h3_4step_sla: MINIMAX_H3_SLA_4STEP_WORKFLOW },
+  },
+];
