@@ -17,15 +17,9 @@ ARG BASE_IMAGE=claymore-registry.cn-chengdu.cr.aliyuncs.com/dramaclaw/dramaclaw:
 FROM ${BASE_IMAGE}
 
 # --- 部署工具（novelvideo deploy 命令组） ---
-COPY src/novelvideo/local_deploy.py /app/src/novelvideo/local_deploy.py
-COPY src/novelvideo/local_deploy_cli.py /app/src/novelvideo/local_deploy_cli.py
-COPY src/novelvideo/__main__.py /app/src/novelvideo/__main__.py
-COPY src/novelvideo/cli.py /app/src/novelvideo/cli.py
-
-# --- 第三方模型配置增强：预设 + 模型发现 ---
-COPY src/novelvideo/agent_llm_presets.py /app/src/novelvideo/agent_llm_presets.py
-COPY src/novelvideo/model_discovery.py /app/src/novelvideo/model_discovery.py
-COPY src/novelvideo/api/routes/model_gateway.py /app/src/novelvideo/api/routes/model_gateway.py
+# 整个 novelvideo 包一起覆盖：按文件逐个 COPY 容易漏掉新增模块
+# （曾经漏过 comfyui_model_discovery，容器直接 ModuleNotFoundError 起不来）。
+COPY src/novelvideo/ /app/src/novelvideo/
 
 # 去掉可能残留的字节码，避免与新源码不一致
 RUN find /app/src -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
@@ -35,5 +29,7 @@ RUN /app/.venv/bin/python -c "\
 from novelvideo.agent_llm_presets import list_agent_llm_presets; \
 assert len(list_agent_llm_presets()) >= 10; \
 from novelvideo.model_discovery import fetch_models; \
+from novelvideo.comfyui_model_discovery import fetch_comfyui_models; \
 from novelvideo.local_deploy import DeployConfig; \
+import novelvideo.api.routes.model_gateway; \
 print('local-sync image OK')"
