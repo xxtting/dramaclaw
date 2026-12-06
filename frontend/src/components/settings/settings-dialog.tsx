@@ -125,7 +125,14 @@ import { FreezoneSkillRecipeSettings } from "./freezone-skill-recipe-settings";
 import { AgentKeySettings } from "./agent-key-settings";
 import { AgentLlmPanel } from "./agent-llm-panel";
 import { ComfyUiModelReference } from "./comfyui-model-reference";
+import { ComfyUiTemplateCard } from "./comfyui-template-card";
+import { HYBRID_COMFYUI_WORKFLOWS } from "@/lib/comfyui-templates";
 import { insertModelIntoWorkflow } from "@/lib/comfyui-workflow-model";
+import {
+  buildComfyUIWorkflowRoutes,
+  readComfyUIModelName,
+  readComfyUIWorkflows,
+} from "@/lib/comfyui-workflow-config";
 import {
   buildChannelTypeMap,
   buildProviderChannelOptions,
@@ -603,6 +610,7 @@ function ModelConfigSection({ open }: { open: boolean }) {
                 newApiBaseUrl={customBaseUrl}
                 database={customDatabase}
               />
+              <ComfyUiTemplateCard template={HYBRID_COMFYUI_WORKFLOWS} />
               <div className="mt-5">
                 <Tabs
                   value={customLlmMode}
@@ -645,6 +653,10 @@ function ModelConfigSection({ open }: { open: boolean }) {
                 {t("settings.modelConfig.quick.comfyConfig")}
               </summary>
               <div className="border-t border-border/70 px-3 pb-4">
+                <ComfyUiTemplateCard
+                  template={HYBRID_COMFYUI_WORKFLOWS}
+                  className="mt-3 flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2.5"
+                />
                 <FeatureModelsBlock
                   newApiBaseUrl={customBaseUrl}
                   database={customDatabase}
@@ -657,7 +669,6 @@ function ModelConfigSection({ open }: { open: boolean }) {
                   }
                   savedEmbeddingModel={config?.provisioner?.embeddingModel}
                   savedMediaModels={config?.provisioner?.mediaModels ?? {}}
-                  defaultComfyWorkflows={HYBRID_COMFYUI_WORKFLOWS}
                   mediaOnly
                   comfyOnly
                 />
@@ -665,7 +676,8 @@ function ModelConfigSection({ open }: { open: boolean }) {
             </details>
           ) : null}
           {mode === "custom" && customLlmMode === "advanced" ? (
-            <details open className="mt-5 rounded-md border border-border/70">
+            <>
+              <details open className="mt-5 rounded-md border border-border/70">
               <summary className="cursor-pointer px-3 py-3 text-xs font-medium text-foreground">
                 {t("settings.modelConfig.quick.advanced")}
               </summary>
@@ -685,6 +697,7 @@ function ModelConfigSection({ open }: { open: boolean }) {
                 />
               </div>
             </details>
+            </>
           ) : null}
         </>
       ) : null}
@@ -1474,195 +1487,6 @@ interface QuickModelProfile {
   mediaModels: Record<string, QuickProfileModel>;
 }
 
-function comfyNode(classType: string, inputs: Record<string, unknown>) {
-  return { inputs, class_type: classType };
-}
-
-function minimaxH3Fl2vaWorkflow(firstFrame: boolean) {
-  const generationInputs: Record<string, unknown> = {
-    prompt: "",
-    width: ["115", 0],
-    height: ["115", 1],
-    length: ["105:107", 1],
-    clip: ["105:13", 0],
-    vae: ["105:11", 0],
-  };
-  if (firstFrame) generationInputs.first_frame = ["114", 0];
-  return {
-    "92": comfyNode("SaveVideo", {
-      filename_prefix: "video/MiniMax_H3",
-      format: "auto",
-      codec: "auto",
-      video: ["105:91", 0],
-    }),
-    ...(firstFrame
-      ? {
-          "114": comfyNode("LoadImage", {
-            image: "transparent_rgb_gaming_mouse.png",
-          }),
-          "119": comfyNode("ImageScaleToTotalPixels", {
-            upscale_method: "nearest-exact",
-            megapixels: 1,
-            resolution_steps: 32,
-          }),
-          "120": comfyNode("GetImageSize", { image: ["119", 0] }),
-        }
-      : {}),
-    "115": comfyNode("ResolutionSelector", {
-      aspect_ratio: firstFrame ? "1:1 (Square)" : "16:9 (Widescreen)",
-      megapixels: 0.4,
-      multiple: 32,
-    }),
-    "105:11": comfyNode("VAELoader", {
-      vae_name: "minimax_h3_video_vae_fp16.safetensors",
-    }),
-    "105:24": comfyNode("VAELoader", {
-      vae_name: "minimax_h3_audio_vae_fp32.safetensors",
-    }),
-    "105:23": comfyNode("VAEDecodeAudio", {
-      samples: ["105:14", 0],
-      vae: ["105:24", 0],
-    }),
-    "105:10": comfyNode("VAEDecode", {
-      samples: ["105:14", 0],
-      vae: ["105:11", 0],
-    }),
-    "105:17": comfyNode("KSamplerSelect", { sampler_name: "res_multistep" }),
-    "105:9": comfyNode("BasicScheduler", {
-      scheduler: "simple",
-      steps: 20,
-      denoise: 1,
-      model: ["105:6", 0],
-    }),
-    "105:14": comfyNode("SamplerCustomAdvanced", {
-      noise: ["105:15", 0],
-      guider: ["105:16", 0],
-      sampler: ["105:17", 0],
-      sigmas: ["105:9", 0],
-      latent_image: ["105:104", 1],
-    }),
-    "105:16": comfyNode("BasicGuider", {
-      model: ["105:6", 0],
-      conditioning: ["105:104", 0],
-    }),
-    "105:6": comfyNode("UNETLoader", {
-      unet_name: "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
-      weight_dtype: "default",
-    }),
-    "105:13": comfyNode("CLIPLoader", {
-      clip_name: "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
-      type: "minimax",
-      device: "default",
-    }),
-    "105:15": comfyNode("RandomNoise", {
-      noise_seed: firstFrame ? 168866841893410 : 556589502035082,
-    }),
-    "105:91": comfyNode("CreateVideo", {
-      fps: 24,
-      bit_depth: 8,
-      images: ["105:10", 0],
-      audio: ["105:23", 0],
-    }),
-    "105:104": comfyNode("MiniMaxH3ImageToVideo", generationInputs),
-    "105:107": comfyNode("ComfyMathExpression", {
-      expression:
-        "max(5, round(a * 24)) + (5 - (max(5, round(a * 24)) % 17)) % 17",
-      "values.a": ["105:111", 0],
-    }),
-    "105:111": comfyNode("PrimitiveFloat", { value: 5 }),
-  };
-}
-
-function minimaxH3ReferenceWorkflow() {
-  return {
-    "92": comfyNode("SaveVideo", {
-      filename_prefix: "video/MiniMax_H3",
-      format: "auto",
-      codec: "auto",
-      video: ["130", 0],
-    }),
-    "115": comfyNode("ResolutionSelector", {
-      aspect_ratio: "16:9 (Widescreen)",
-      megapixels: 0.4,
-      multiple: 32,
-    }),
-    "119": comfyNode("VAELoader", {
-      vae_name: "minimax_h3_video_vae_fp16.safetensors",
-    }),
-    "120": comfyNode("VAELoader", {
-      vae_name: "minimax_h3_audio_vae_fp32.safetensors",
-    }),
-    "121": comfyNode("VAEDecodeAudio", {
-      samples: ["125", 0],
-      vae: ["120", 0],
-    }),
-    "122": comfyNode("VAEDecode", { samples: ["125", 0], vae: ["119", 0] }),
-    "123": comfyNode("KSamplerSelect", { sampler_name: "res_multistep" }),
-    "124": comfyNode("BasicScheduler", {
-      scheduler: "simple",
-      steps: 20,
-      denoise: 1,
-      model: ["127", 0],
-    }),
-    "125": comfyNode("SamplerCustomAdvanced", {
-      noise: ["129", 0],
-      guider: ["126", 0],
-      sampler: ["123", 0],
-      sigmas: ["124", 0],
-      latent_image: ["136", 1],
-    }),
-    "126": comfyNode("BasicGuider", {
-      model: ["127", 0],
-      conditioning: ["136", 0],
-    }),
-    "127": comfyNode("UNETLoader", {
-      unet_name: "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
-      weight_dtype: "default",
-    }),
-    "128": comfyNode("CLIPLoader", {
-      clip_name: "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
-      type: "minimax",
-      device: "default",
-    }),
-    "129": comfyNode("RandomNoise", { noise_seed: 157368968253448 }),
-    "130": comfyNode("CreateVideo", {
-      fps: 24,
-      bit_depth: 8,
-      images: ["122", 0],
-      audio: ["121", 0],
-    }),
-    "131": comfyNode("ComfyMathExpression", {
-      expression:
-        "max(5, round(a * 24)) + (5 - (max(5, round(a * 24)) % 17)) % 17",
-      "values.a": ["132", 0],
-    }),
-    "132": comfyNode("PrimitiveFloat", { value: 5 }),
-    "136": comfyNode("MiniMaxH3ReferenceToVideo", {
-      prompt: ["138", 0],
-      width: ["115", 0],
-      height: ["115", 1],
-      length: ["131", 1],
-      ref_image_size: "match",
-      clip: ["128", 0],
-      vae: ["119", 0],
-      audio_vae: ["120", 0],
-      "ref_images.ref_image_0": ["137", 0],
-      "ref_images.ref_image_1": ["139", 0],
-    }),
-    "137": comfyNode("LoadImage", { image: "red_superboy_on_city_roof.png" }),
-    "138": comfyNode("PrimitiveStringMultiline", { value: "" }),
-    "139": comfyNode("LoadImage", { image: "mecha_dragon_lightning.png" }),
-  };
-}
-
-const HYBRID_COMFYUI_WORKFLOWS = {
-  model: "MiniMax-H3-local",
-  workflows: {
-    minimax_h3_t2v: minimaxH3Fl2vaWorkflow(false),
-    minimax_h3_i2v: minimaxH3Fl2vaWorkflow(true),
-    minimax_h3_r2v: minimaxH3ReferenceWorkflow(),
-  },
-};
 
 type ChannelCapability =
   | "text"
@@ -2669,7 +2493,6 @@ function FeatureModelsBlock({
   mediaOnly = false,
   comfyOnly = false,
   excludeComfyUI = false,
-  defaultComfyWorkflows,
   channelTypesEnabled = true,
 }: {
   showAdvancedLlm?: boolean;
@@ -2681,10 +2504,6 @@ function FeatureModelsBlock({
   mediaOnly?: boolean;
   comfyOnly?: boolean;
   excludeComfyUI?: boolean;
-  defaultComfyWorkflows?: {
-    model: string;
-    workflows: Record<string, Record<string, unknown>>;
-  };
   channelTypesEnabled?: boolean;
 }) {
   const { t } = useTranslation();
@@ -2789,58 +2608,7 @@ function FeatureModelsBlock({
     updateFeatureProviderChannel,
   ]);
 
-  const handleLoadDefaultComfyWorkflows = () => {
-    if (!defaultComfyWorkflows) return;
-    const current = providerChannels.comfyui;
-    const currentSettings = current?.settings ?? {};
-    const currentComfyUI =
-      currentSettings.comfyui &&
-      typeof currentSettings.comfyui === "object" &&
-      !Array.isArray(currentSettings.comfyui)
-        ? (currentSettings.comfyui as Record<string, unknown>)
-        : {};
-    const currentWorkflows = readComfyUIWorkflows(currentSettings);
-    const currentModel = readComfyUIModelName(currentSettings);
-    const model = currentModel || defaultComfyWorkflows.model;
-    const workflows = {
-      ...defaultComfyWorkflows.workflows,
-      ...currentWorkflows,
-    };
-    const nextComfyUI = { ...currentComfyUI };
-    delete nextComfyUI.workflow_by_model;
-    delete nextComfyUI.workflow;
-    addFeatureProviderChannel("comfyui");
-    updateFeatureProviderChannel("comfyui", {
-      baseUrl: current?.baseUrl || "http://127.0.0.1:8188",
-      priority: current?.priority ?? 0,
-      settings: {
-        ...currentSettings,
-        comfyui: {
-          ...nextComfyUI,
-          model_name: model,
-          workflow_routes: buildComfyUIWorkflowRoutes(workflows),
-        },
-      },
-    });
-  };
 
-  useEffect(() => {
-    if (!defaultComfyWorkflows) return;
-    const current = providerChannels.comfyui;
-    if (!current || current.baseUrl.trim()) return;
-    const workflows = readComfyUIWorkflows(current.settings);
-    const hasLoadedTemplate = Object.keys(defaultComfyWorkflows.workflows).some(
-      (model) => workflows[model],
-    );
-    if (!hasLoadedTemplate) return;
-    updateFeatureProviderChannel("comfyui", {
-      baseUrl: "http://127.0.0.1:8188",
-    });
-  }, [
-    defaultComfyWorkflows,
-    providerChannels.comfyui,
-    updateFeatureProviderChannel,
-  ]);
 
   // 把功能行按 provider 分组拼成渠道：modelMapping = { DC内部模型名: 上游模型名 }。
   const buildChannels = (): CustomChannelInput[] => {
@@ -2936,23 +2704,6 @@ function FeatureModelsBlock({
 
   return (
     <>
-      {defaultComfyWorkflows ? (
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2.5">
-          <p className="text-xs text-muted-foreground">
-            {t("settings.modelConfig.quick.comfyTemplateHint")}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="shrink-0"
-            onClick={handleLoadDefaultComfyWorkflows}
-          >
-            <Plus className="size-3.5" />
-            {t("settings.modelConfig.quick.loadComfyTemplate")}
-          </Button>
-        </div>
-      ) : null}
       <ProviderChannelsBlock
         savedProviderChannels={savedProviderChannels}
         newApiBaseUrl={newApiBaseUrl}
@@ -5206,88 +4957,6 @@ function ProviderChannelRow({
       ) : null}
     </div>
   );
-}
-
-function readComfyUIWorkflows(
-  settings: Record<string, unknown>,
-): Record<string, Record<string, unknown>> {
-  const comfyui = settings.comfyui;
-  if (!comfyui || typeof comfyui !== "object" || Array.isArray(comfyui))
-    return {};
-  const config = comfyui as Record<string, unknown>;
-  const routes = config.workflow_routes;
-  if (Array.isArray(routes)) {
-    return Object.fromEntries(
-      routes.flatMap((route) => {
-        if (!route || typeof route !== "object" || Array.isArray(route))
-          return [];
-        const item = route as Record<string, unknown>;
-        const id = typeof item.id === "string" ? item.id.trim() : "";
-        const workflow = item.workflow;
-        if (
-          !id ||
-          !workflow ||
-          typeof workflow !== "object" ||
-          Array.isArray(workflow)
-        )
-          return [];
-        return [[id, workflow as Record<string, unknown>]];
-      }),
-    );
-  }
-  const workflows = config.workflow_by_model;
-  if (!workflows || typeof workflows !== "object" || Array.isArray(workflows))
-    return {};
-  return Object.fromEntries(
-    Object.entries(workflows).filter(
-      (entry): entry is [string, Record<string, unknown>] =>
-        Boolean(entry[0]) &&
-        Boolean(entry[1]) &&
-        typeof entry[1] === "object" &&
-        !Array.isArray(entry[1]),
-    ),
-  );
-}
-
-function readComfyUIModelName(settings: Record<string, unknown>): string {
-  const comfyui = settings.comfyui;
-  if (!comfyui || typeof comfyui !== "object" || Array.isArray(comfyui))
-    return "";
-  const config = comfyui as Record<string, unknown>;
-  if (typeof config.model_name === "string" && config.model_name.trim()) {
-    return config.model_name.trim();
-  }
-  if (Array.isArray(config.workflow_routes)) {
-    for (const route of config.workflow_routes) {
-      if (!route || typeof route !== "object" || Array.isArray(route)) continue;
-      const match = (route as Record<string, unknown>).match;
-      if (!match || typeof match !== "object" || Array.isArray(match)) continue;
-      const models = (match as Record<string, unknown>).models;
-      if (Array.isArray(models) && typeof models[0] === "string") {
-        const model = models[0].trim();
-        if (model) return model;
-      }
-    }
-  }
-  const legacyModels = Object.keys(readComfyUIWorkflows(settings));
-  if (legacyModels.length === 1) return legacyModels[0];
-  if (
-    legacyModels.length > 1 &&
-    legacyModels.every((model) => /^minimax[_-]h3(?:[_-]|$)/i.test(model))
-  ) {
-    return "MiniMax-H3-local";
-  }
-  return legacyModels[0] ?? "";
-}
-
-function buildComfyUIWorkflowRoutes(
-  workflows: Record<string, Record<string, unknown>>,
-): Record<string, unknown>[] {
-  return Object.entries(workflows).map(([id, workflow]) => ({
-    id,
-    match: {},
-    workflow,
-  }));
 }
 
 function normalizeProviderChannelSettings(
