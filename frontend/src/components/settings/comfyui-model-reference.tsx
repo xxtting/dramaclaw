@@ -93,6 +93,11 @@ export function ComfyUiModelReference({
                 })
               : t("settings.modelConfig.comfyui.reference.noSlots")}
           </p>
+          {slots.length === 0 ? (
+            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground/80">
+              {t("settings.modelConfig.comfyui.reference.autoCreateHint")}
+            </p>
+          ) : null}
         </div>
         <Button
           type="button"

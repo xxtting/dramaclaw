@@ -8356,7 +8356,9 @@
           "slots": "Luồng công việc này có {{count}} nút mô hình. Nhấp vào một mô hình để ghi vào.",
           "noSlots": "Luồng này không có nút tải mô hình (CheckpointLoader / UNETLoader …), nên không thể ghi tự động.",
           "noLoader": "Không tìm thấy nút mô hình có thể ghi trong luồng này.",
-          "inserted": "Đã ghi vào {{count}} nút."
+          "inserted": "Đã ghi vào {{count}} nút.",
+          "created": "Đã tạo nút {node} và ghi model vào đó. Bạn cần tự nối dây.",
+          "autoCreateHint": "Luồng này chưa có nút tải. Nhấp vào một mô hình sẽ tự tạo nút tải tương ứng và điền tên mô hình."
         },
         "addressHint": "ComfyUI có thể chạy cục bộ hoặc trên máy khác trong LAN; nhập địa chỉ mà máy đang chạy DramaClaw truy cập được. Comfy Desktop chọn cổng động (8188 chuyển sang 8189 khi bị chiếm); nếu địa chỉ không phản hồi, các cổng cục bộ thông dụng sẽ được thử tự động. Với bản triển khai Docker, dùng http://host.docker.internal:8188."
       }

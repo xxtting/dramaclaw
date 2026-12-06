@@ -8830,7 +8830,9 @@
           "slots": "Este fluxo tem {{count}} nó(s) de modelo. Clique em um modelo para gravá-lo.",
           "noSlots": "Este fluxo não tem nó de carregamento de modelo (CheckpointLoader / UNETLoader …), então nada pode ser gravado automaticamente.",
           "noLoader": "Nenhum nó de modelo gravável foi encontrado neste fluxo.",
-          "inserted": "Gravado em {{count}} nó(s)."
+          "inserted": "Gravado em {{count}} nó(s).",
+          "created": "Foi criado um nó {node} e o modelo foi gravado nele. Você precisará conectar os cabos.",
+          "autoCreateHint": "Este fluxo não tem nó de carregamento. Clicar em um modelo cria o nó correspondente e preenche o nome do modelo."
         },
         "addressHint": "O ComfyUI pode rodar localmente ou em outra máquina da LAN; informe um endereço acessível a partir da máquina que executa o DramaClaw. O Comfy Desktop escolhe a porta dinamicamente (8188 passa a 8189 quando ocupado); se o endereço não responder, portas locais comuns são testadas automaticamente. Em implantações Docker use http://host.docker.internal:8188."
       }

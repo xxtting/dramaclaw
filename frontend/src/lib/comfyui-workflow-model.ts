@@ -25,9 +25,41 @@ export const COMFYUI_LOADER_PARAMS: Record<string, string> = {
 export const COMFYUI_FOLDER_LOADERS: Record<string, string[]> = {
   checkpoints: ["CheckpointLoaderSimple", "CheckpointLoader"],
   unet: ["UNETLoader"],
+  unet_gguf: ["UNETLoader"],
   diffusion_models: ["DiffusionModelLoader"],
   vae: ["VAELoader"],
   loras: ["LoraLoader", "LoraLoaderModelOnly"],
+  text_encoders: ["CLIPLoader"],
+  embeddings: ["CLIPLoader"],
+};
+
+/**
+ * 工作流里没有 loader 节点时，按目录新建一个。
+ *
+ * 新建的工作流是空的，用户点模型没有任何可写的位置——直接报错是死路。
+ * 这里自动补一个对应的加载节点，把模型名填进去，用户再自己接连线即可。
+ */
+export const COMFYUI_FOLDER_NODE: Record<
+  string,
+  { classType: string; param: string }
+> = {
+  checkpoints: { classType: "CheckpointLoaderSimple", param: "ckpt_name" },
+  unet: { classType: "UNETLoader", param: "unet_name" },
+  unet_gguf: { classType: "UNETLoader", param: "unet_name" },
+  diffusion_models: {
+    classType: "DiffusionModelLoader",
+    param: "model_name",
+  },
+  vae: { classType: "VAELoader", param: "vae_name" },
+  loras: { classType: "LoraLoader", param: "lora_name" },
+  text_encoders: { classType: "CLIPLoader", param: "clip_name" },
+  embeddings: { classType: "CLIPLoader", param: "clip_name" },
+};
+
+/** 目录未知时的兜底加载节点。 */
+export const DEFAULT_MODEL_NODE = {
+  classType: "CheckpointLoaderSimple",
+  param: "ckpt_name",
 };
 
 export interface WorkflowModelSlot {
@@ -41,6 +73,10 @@ export interface InsertModelResult {
   workflow: Record<string, unknown>;
   /** 实际改动的节点描述；为空表示没有可写入的位置。 */
   updated: WorkflowModelSlot[];
+  /** 本次是否新建了 loader 节点。 */
+  created?: boolean;
+  /** 新建节点的 id（created 为 true 时有效）。 */
+  createdNodeId?: string;
   /** 没有找到 loader 节点时的原因说明。 */
   reason?: string;
 }
@@ -87,7 +123,9 @@ export function insertModelIntoWorkflow(
 
   const slots = listWorkflowModelSlots(workflow);
   if (slots.length === 0) {
-    return { workflow, updated: [], reason: "no-loader-node" };
+    // 空工作流（或只有非加载节点）没有可写的位置——自动补一个加载节点，
+    // 把模型填进去。用户接着自己接连线即可，比只报一个错有用得多。
+    return createLoaderNodeWithModel(workflow, trimmed, folder);
   }
 
   const preferred = (folder || "").trim().toLowerCase();
@@ -110,4 +148,52 @@ export function insertModelIntoWorkflow(
   }
 
   return { workflow: next, updated };
+}
+
+/** 在工作流里找一个没被占用的数字节点 id。 */
+function nextNodeId(workflow: Record<string, unknown>): string {
+  let max = 0;
+  for (const key of Object.keys(workflow)) {
+    const value = Number.parseInt(key, 10);
+    if (Number.isFinite(value) && value > max) max = value;
+  }
+  return String(max + 1);
+}
+
+/**
+ * 创建一个加载节点并写入模型。
+ *
+ * 节点 id 取工作流里未占用的数字 id；class_type 与参数名按模型目录决定，
+ * 目录未知时退回 CheckpointLoaderSimple。
+ */
+export function createLoaderNodeWithModel(
+  workflow: Record<string, unknown>,
+  modelId: string,
+  folder?: string,
+): InsertModelResult {
+  const trimmed = (modelId || "").trim();
+  if (!trimmed) {
+    return { workflow, updated: [], reason: "empty-model" };
+  }
+  const template =
+    (folder && COMFYUI_FOLDER_NODE[folder]) || DEFAULT_MODEL_NODE;
+  const nodeId = nextNodeId(workflow);
+  const node = {
+    class_type: template.classType,
+    inputs: { [template.param]: trimmed },
+  };
+  const next = { ...workflow, [nodeId]: node };
+  return {
+    workflow: next,
+    updated: [
+      {
+        nodeId,
+        classType: template.classType,
+        param: template.param,
+        currentValue: trimmed,
+      },
+    ],
+    created: true,
+    createdNodeId: nodeId,
+  };
 }

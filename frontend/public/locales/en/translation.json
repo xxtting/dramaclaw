@@ -8706,7 +8706,9 @@
           "slots": "This workflow has {{count}} model node(s). Click a model to write it in.",
           "noSlots": "This workflow has no model loader node (CheckpointLoader / UNETLoader …), so nothing can be written automatically.",
           "noLoader": "No writable model node was found in this workflow.",
-          "inserted": "Written into {{count}} node(s)."
+          "inserted": "Written into {{count}} node(s).",
+          "created": "Created a {node} node and wrote the model into it. You will need to wire it up.",
+          "autoCreateHint": "This workflow has no loader node. Clicking a model creates the matching loader node and fills in the model name."
         },
         "addressHint": "ComfyUI may run locally or on another machine in the LAN; enter an address reachable from the machine running DramaClaw. Comfy Desktop picks its port dynamically (8188 falls back to 8189 when taken); if the address is unreachable, common local ports are tried automatically. In Docker deployments use http://host.docker.internal:8188 for a local ComfyUI."
       }

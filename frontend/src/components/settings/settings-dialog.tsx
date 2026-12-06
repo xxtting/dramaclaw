@@ -5538,9 +5538,13 @@ function ComfyUIWorkflowsEditor({
                     [workflowId]: result.workflow,
                   });
                   toast.success(
-                    t("settings.modelConfig.comfyui.reference.inserted", {
-                      count: result.updated.length,
-                    }),
+                    result.created
+                      ? t("settings.modelConfig.comfyui.reference.created", {
+                          node: result.updated[0].classType,
+                        })
+                      : t("settings.modelConfig.comfyui.reference.inserted", {
+                          count: result.updated.length,
+                        }),
                   );
                 }}
               />

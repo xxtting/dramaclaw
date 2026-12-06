@@ -8706,7 +8706,9 @@
           "slots": "Aliran kerja ini mempunyai {{count}} nod model. Klik model untuk menulisnya.",
           "noSlots": "Aliran kerja ini tiada nod pemuat model (CheckpointLoader / UNETLoader dll.), jadi tiada boleh ditulis secara automatik.",
           "noLoader": "Tiada nod model yang boleh ditulis ditemui dalam aliran kerja ini.",
-          "inserted": "Ditulis ke dalam {{count}} nod."
+          "inserted": "Ditulis ke dalam {{count}} nod.",
+          "created": "Dicipta nod {node} dan menulis model ke dalamnya. Anda perlu menyambungkannya sendiri.",
+          "autoCreateHint": "Aliran kerja ini tiada nod pemuat. Klik model akan mencipta nod pemuat yang sepadan dan mengisi nama model."
         },
         "addressHint": "ComfyUI boleh berjalan secara tempatan atau pada mesin lain dalam LAN; masukkan alamat yang boleh dicapai dari mesin yang menjalankan DramaClaw. Comfy Desktop memilih port secara dinamik (8188 bertukar kepada 8189 jika digunakan); jika alamat tidak dapat dicapai, port tempatan biasa akan dicuba secara automatik. Untuk pemasangan Docker gunakan http://host.docker.internal:8188."
       }

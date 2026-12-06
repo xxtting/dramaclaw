@@ -8706,7 +8706,9 @@
           "slots": "当前工作流有 {{count}} 个模型节点，点击模型即可写入。",
           "noSlots": "当前工作流没有模型加载节点（CheckpointLoader / UNETLoader 等），无法自动写入。",
           "noLoader": "当前工作流里没有找到可写入的模型节点。",
-          "inserted": "已写入 {{count}} 个节点。"
+          "inserted": "已写入 {{count}} 个节点。",
+          "created": "已创建 {node} 节点并写入模型，接下来需要自己接连线。",
+          "autoCreateHint": "当前工作流没有加载节点，点击模型会自动创建一个对应的加载节点并填入模型名。"
         },
         "addressHint": "ComfyUI 可运行在本机或局域网另一台机器，地址需填写 DramaClaw 所在机器能访问到的地址。Comfy Desktop 的端口是动态的（8188 被占用会自动改用 8189），若地址不通会自动尝试本机常见端口。Docker 部署时本机 ComfyUI 请用 http://host.docker.internal:8188。"
       }
