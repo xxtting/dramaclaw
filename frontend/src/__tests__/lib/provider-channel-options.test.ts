@@ -76,12 +76,6 @@ describe("buildProviderChannelOptions", () => {
   });
 
   it("still includes ComfyUI when the NewAPI list lacks it", () => {
-    const options = buildProviderChannelOptions({
-      channelTypes: [OPENAI_TYPE],
-      fallbackProviders: FALLBACK_PROVIDERS,
-      channelTypeByProvider: buildChannelTypeMap([OPENAI_TYPE]),
-      labelFor: (provider) => provider,
-    });
     const map = buildChannelTypeMap([OPENAI_TYPE]);
     expect(map.has("comfyui")).toBe(true);
   });
