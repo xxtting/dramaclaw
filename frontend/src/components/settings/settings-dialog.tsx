@@ -124,6 +124,8 @@ import { useAppStore } from "@/stores/app-store";
 import { FreezoneSkillRecipeSettings } from "./freezone-skill-recipe-settings";
 import { AgentKeySettings } from "./agent-key-settings";
 import { AgentLlmPanel } from "./agent-llm-panel";
+import { ComfyUiModelReference } from "./comfyui-model-reference";
+import { insertModelIntoWorkflow } from "@/lib/comfyui-workflow-model";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -5188,6 +5190,7 @@ function ProviderChannelRow({
           onChange={(settings) =>
             updateFeatureProviderChannel(provider, { settings })
           }
+          baseUrl={channel?.baseUrl ?? ""}
         />
       ) : null}
     </div>
@@ -5307,9 +5310,12 @@ function normalizeProviderChannelSettings(
 function ComfyUIWorkflowsEditor({
   settings,
   onChange,
+  baseUrl,
 }: {
   settings: Record<string, unknown>;
   onChange: (settings: Record<string, unknown>) => void;
+  /** ComfyUI 实例地址，用于拉取模型清单。 */
+  baseUrl?: string;
 }) {
   const { t } = useTranslation();
   const workflows = readComfyUIWorkflows(settings);
@@ -5371,6 +5377,22 @@ function ComfyUIWorkflowsEditor({
       delete updated[previous];
       return updated;
     });
+  };
+
+  /** 解析工作流草稿；草稿不是合法 JSON 时回退到已保存的工作流。 */
+  const parseWorkflowDraft = (workflowId: string): Record<string, unknown> => {
+    const raw = drafts[workflowId];
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          return parsed as Record<string, unknown>;
+        }
+      } catch {
+        // 草稿还没写完，用已保存的版本
+      }
+    }
+    return workflows[workflowId] ?? {};
   };
 
   const commitWorkflow = (workflowId: string, text: string) => {
@@ -5483,6 +5505,34 @@ function ComfyUIWorkflowsEditor({
                   )}
                 </Button>
               </div>
+              <ComfyUiModelReference
+                baseUrl={baseUrl ?? ""}
+                workflow={workflow}
+                onPick={(modelId, folder) => {
+                  const parsed = parseWorkflowDraft(workflowId);
+                  const result = insertModelIntoWorkflow(parsed, modelId, folder);
+                  if (result.updated.length === 0) {
+                    toast.error(
+                      t("settings.modelConfig.comfyui.reference.noLoader"),
+                    );
+                    return;
+                  }
+                  const nextText = JSON.stringify(result.workflow, null, 2);
+                  setDrafts((current) => ({
+                    ...current,
+                    [workflowId]: nextText,
+                  }));
+                  writeConfig(model, {
+                    ...workflows,
+                    [workflowId]: result.workflow,
+                  });
+                  toast.success(
+                    t("settings.modelConfig.comfyui.reference.inserted", {
+                      count: result.updated.length,
+                    }),
+                  );
+                }}
+              />
               <Textarea
                 value={text}
                 onChange={(event) =>

@@ -14,6 +14,10 @@ chcp 65001 >nul 2>&1
 setlocal enabledelayedexpansion
 
 set "REPO_ROOT=%~dp0.."
+REM Normalize to an absolute path without the trailing "..\..\" noise, so the
+REM data directory below reads as "<repo>\.local-data" instead of
+REM "<repo>\scripts\..\.local-data".
+for %%I in ("%REPO_ROOT%") do set "REPO_ROOT=%%~fI"
 pushd "%REPO_ROOT%" || exit /b 1
 
 REM ---------------------------------------------------------------------------

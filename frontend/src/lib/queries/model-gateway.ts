@@ -288,6 +288,20 @@ export interface ChannelModelsResult {
   models: string[];
 }
 
+/** ComfyUI 实例上的一个模型。 */
+export interface ComfyUiModel {
+  id: string;
+  folder: string;
+  nodeType: string;
+}
+
+export interface ComfyUiModelsResult {
+  models: ComfyUiModel[];
+  baseUrl: string;
+  /** 实际命中的端点："models" 或 "object_info"。 */
+  source: string;
+}
+
 export interface SaveMediaModelsInput {
   newApiBaseUrl: string;
   database?: NewApiDatabaseConfigInput;
@@ -735,6 +749,30 @@ export function useChannelModels(input: ChannelModelsInput) {
           retry: 0,
         })
         .json<OkResponse<ChannelModelsResult>>(),
+    enabled: false,
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+/**
+ * 拉取 ComfyUI / Comfy Desktop 实例上的可用模型。
+ *
+ * ComfyUI 的模型文件在它自己的 models/ 目录里，要引用已装好的 checkpoint
+ * 必须从实例把清单拉回来。baseUrl 省略时后端会回退到已保存的渠道地址。
+ */
+export function useComfyUiModels(baseUrl?: string) {
+  return useQuery({
+    queryKey: [...CHANNEL_MODELS_QUERY_KEY, "comfyui", baseUrl?.trim() ?? ""],
+    queryFn: ({ signal }) =>
+      api
+        .post("api/v1/model-gateway/custom/newapi/comfyui/models", {
+          json: baseUrl?.trim() ? { baseUrl: baseUrl.trim() } : {},
+          signal,
+          timeout: 30_000,
+          retry: 0,
+        })
+        .json<OkResponse<ComfyUiModelsResult>>(),
     enabled: false,
     retry: false,
     staleTime: Infinity,

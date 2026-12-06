@@ -8691,6 +8691,23 @@
         "referenceFileMax": "参考文件上限",
         "referenceLinkMax": "参考链接上限",
         "referenceFileTypes": "文件类型（逗号分隔）"
+      },
+      "comfyui": {
+        "modelLabel": "ComfyUI 模型",
+        "modelPlaceholder": "选择要引用的模型",
+        "fetch": "拉取模型",
+        "fetchHint": "从 ComfyUI 实例读取已安装的模型清单",
+        "fetchSuccess": "已拉取 {{count}} 个模型。",
+        "fetchEmpty": "该 ComfyUI 实例没有返回任何模型。",
+        "fetchFailed": "拉取模型失败，请确认 ComfyUI 正在运行且地址正确。",
+        "needsAddress": "请先填写 ComfyUI 地址。",
+        "reference": {
+          "title": "引用 ComfyUI 模型",
+          "slots": "当前工作流有 {{count}} 个模型节点，点击模型即可写入。",
+          "noSlots": "当前工作流没有模型加载节点（CheckpointLoader / UNETLoader 等），无法自动写入。",
+          "noLoader": "当前工作流里没有找到可写入的模型节点。",
+          "inserted": "已写入 {{count}} 个节点。"
+        }
       }
     },
     "mediaStorage": {

@@ -1,0 +1,165 @@
+"""ComfyUI 模型发现测试。"""
+
+from __future__ import annotations
+
+import httpx
+import pytest
+
+from novelvideo.comfyui_model_discovery import (
+    ComfyUiDiscoveryError,
+    _models_from_folder_payload,
+    _models_from_object_info,
+    fetch_comfyui_models,
+    normalize_comfyui_base_url,
+)
+
+
+class TestNormalizeBaseUrl:
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ("http://127.0.0.1:8188", "http://127.0.0.1:8188"),
+            ("http://127.0.0.1:8188/", "http://127.0.0.1:8188"),
+            ("http://127.0.0.1:8188/api", "http://127.0.0.1:8188"),
+            ("  http://127.0.0.1:8188  ", "http://127.0.0.1:8188"),
+            ("https://comfy.example.com", "https://comfy.example.com"),
+        ],
+    )
+    def test_normalizes(self, raw: str, expected: str) -> None:
+        assert normalize_comfyui_base_url(raw) == expected
+
+    def test_rejects_empty(self) -> None:
+        with pytest.raises(ComfyUiDiscoveryError) as exc:
+            normalize_comfyui_base_url("")
+        assert exc.value.code == "base_url_required"
+
+    def test_rejects_missing_scheme(self) -> None:
+        with pytest.raises(ComfyUiDiscoveryError) as exc:
+            normalize_comfyui_base_url("127.0.0.1:8188")
+        assert exc.value.code == "base_url_invalid"
+
+
+class TestFolderPayload:
+    def test_parses_dict_shape(self) -> None:
+        models = _models_from_folder_payload(
+            {"checkpoints": ["a.safetensors", "b.safetensors"], "loras": ["l.safetensors"]}
+        )
+        assert {m.id for m in models} == {"a.safetensors", "b.safetensors", "l.safetensors"}
+        assert next(m for m in models if m.id == "a.safetensors").folder == "checkpoints"
+
+    def test_parses_list_shape(self) -> None:
+        models = _models_from_folder_payload(
+            [{"name": "a.safetensors", "folder": "checkpoints"}]
+        )
+        assert models[0].id == "a.safetensors"
+        assert models[0].folder == "checkpoints"
+
+    def test_deduplicates(self) -> None:
+        models = _models_from_folder_payload({"checkpoints": ["a", "a"]})
+        assert len(models) == 1
+
+    def test_ignores_non_list_values(self) -> None:
+        assert _models_from_folder_payload({"meta": {"x": 1}}) == []
+
+
+class TestObjectInfo:
+    def test_extracts_loader_models(self) -> None:
+        payload = {
+            "CheckpointLoaderSimple": {
+                "input": {
+                    "required": {
+                        "ckpt_name": [["a.safetensors", "b.safetensors"], {}],
+                        "device": [["cpu", "gpu"], {}],
+                    }
+                }
+            },
+            "KSampler": {"input": {"required": {"seed": [["random"], {}]}}},
+        }
+        models = _models_from_object_info(payload)
+        ids = {m.id for m in models}
+        assert "a.safetensors" in ids
+        assert "b.safetensors" in ids
+        # 非模型参数不应被当成模型
+        assert "cpu" not in ids
+        assert "random" not in ids
+
+    def test_ignores_malformed_nodes(self) -> None:
+        assert _models_from_object_info({"X": "not a dict"}) == []
+        assert _models_from_object_info({"X": {"input": "nope"}}) == []
+
+
+class TestFetchComfyUiModels:
+    def _client(self, handler) -> httpx.Client:
+        return httpx.Client(
+            transport=httpx.MockTransport(handler),
+            base_url="http://comfy.local",
+        )
+
+    def test_uses_models_endpoint(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url.path == "/models"
+            return httpx.Response(
+                200, json={"checkpoints": ["wan2.1.safetensors"]}
+            )
+
+        with self._client(handler) as client:
+            result = fetch_comfyui_models(
+                "http://127.0.0.1:8188", client=client
+            )
+        assert result.source == "models"
+        assert result.models[0].id == "wan2.1.safetensors"
+        assert result.base_url == "http://127.0.0.1:8188"
+
+    def test_falls_back_to_object_info(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/models":
+                return httpx.Response(404)
+            assert request.url.path == "/object_info"
+            return httpx.Response(
+                200,
+                json={
+                    "CheckpointLoaderSimple": {
+                        "input": {
+                            "required": {
+                                "ckpt_name": [["fallback.safetensors"], {}]
+                            }
+                        }
+                    }
+                },
+            )
+
+        with self._client(handler) as client:
+            result = fetch_comfyui_models(
+                "http://127.0.0.1:8188", client=client
+            )
+        assert result.source == "object_info"
+        assert result.models[0].id == "fallback.safetensors"
+
+    def test_reports_unsupported_when_no_endpoint(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(404)
+
+        with self._client(handler) as client:
+            with pytest.raises(ComfyUiDiscoveryError) as exc:
+                fetch_comfyui_models("http://127.0.0.1:8188", client=client)
+        assert exc.value.code == "unsupported"
+
+    def test_network_error_is_opaque(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError("refused 127.0.0.1:8188")
+
+        with self._client(handler) as client:
+            with pytest.raises(ComfyUiDiscoveryError) as exc:
+                fetch_comfyui_models("http://127.0.0.1:8188", client=client)
+        assert exc.value.code == "network_error"
+        assert "127.0.0.1" not in exc.value.message
+
+    def test_empty_model_list_is_not_an_error(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"checkpoints": []})
+
+        with self._client(handler) as client:
+            result = fetch_comfyui_models(
+                "http://127.0.0.1:8188", client=client
+            )
+        assert result.models == []

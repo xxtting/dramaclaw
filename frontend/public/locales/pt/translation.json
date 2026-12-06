@@ -8815,6 +8815,23 @@
         "referenceFileMax": "Limite de ficheiros de referência",
         "referenceLinkMax": "Limite de ligações de referência",
         "referenceFileTypes": "Tipos de ficheiro (separados por vírgulas)"
+      },
+      "comfyui": {
+        "modelLabel": "Modelo ComfyUI",
+        "modelPlaceholder": "Selecione um modelo para referenciar",
+        "fetch": "Buscar modelos",
+        "fetchHint": "Lê a lista de modelos instalados da instância ComfyUI",
+        "fetchSuccess": "{{count}} modelos buscados.",
+        "fetchEmpty": "Esta instância do ComfyUI não retornou modelos.",
+        "fetchFailed": "Não foi possível buscar os modelos. Verifique se o ComfyUI está em execução e se o endereço está correto.",
+        "needsAddress": "Informe primeiro o endereço do ComfyUI.",
+        "reference": {
+          "title": "Referenciar um modelo ComfyUI",
+          "slots": "Este fluxo tem {{count}} nó(s) de modelo. Clique em um modelo para gravá-lo.",
+          "noSlots": "Este fluxo não tem nó de carregamento de modelo (CheckpointLoader / UNETLoader …), então nada pode ser gravado automaticamente.",
+          "noLoader": "Nenhum nó de modelo gravável foi encontrado neste fluxo.",
+          "inserted": "Gravado em {{count}} nó(s)."
+        }
       }
     },
     "mediaStorage": {

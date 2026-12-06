@@ -8341,6 +8341,23 @@
           "needsBaseUrl": "Vui lòng nhập URL gateway trước."
         },
         "modelPlaceholder": "Chọn hoặc nhập tên mô hình"
+      },
+      "comfyui": {
+        "modelLabel": "Mô hình ComfyUI",
+        "modelPlaceholder": "Chọn mô hình để tham chiếu",
+        "fetch": "Lấy mô hình",
+        "fetchHint": "Đọc danh sách mô hình đã cài từ phiên bản ComfyUI",
+        "fetchSuccess": "Đã lấy {{count}} mô hình.",
+        "fetchEmpty": "Phiên bản ComfyUI này không trả về mô hình nào.",
+        "fetchFailed": "Không thể lấy mô hình. Hãy kiểm tra ComfyUI đang chạy và địa chỉ có đúng không.",
+        "needsAddress": "Vui lòng nhập địa chỉ ComfyUI trước.",
+        "reference": {
+          "title": "Tham chiếu mô hình ComfyUI",
+          "slots": "Luồng công việc này có {{count}} nút mô hình. Nhấp vào một mô hình để ghi vào.",
+          "noSlots": "Luồng này không có nút tải mô hình (CheckpointLoader / UNETLoader …), nên không thể ghi tự động.",
+          "noLoader": "Không tìm thấy nút mô hình có thể ghi trong luồng này.",
+          "inserted": "Đã ghi vào {{count}} nút."
+        }
       }
     },
     "mediaStorage": {

@@ -8691,6 +8691,23 @@
         "referenceFileMax": "최대 참조 파일 수",
         "referenceLinkMax": "최대 참조 링크 수",
         "referenceFileTypes": "파일 유형(쉼표로 구분)"
+      },
+      "comfyui": {
+        "modelLabel": "ComfyUI 모델",
+        "modelPlaceholder": "참조할 모델 선택",
+        "fetch": "모델 불러오기",
+        "fetchHint": "ComfyUI 인스턴스에서 설치된 모델 목록을 읽습니다",
+        "fetchSuccess": "{{count}}개의 모델을 불러왔습니다.",
+        "fetchEmpty": "이 ComfyUI 인스턴스는 모델을 반환하지 않았습니다.",
+        "fetchFailed": "모델을 불러오지 못했습니다. ComfyUI가 실행 중인지와 주소를 확인하세요.",
+        "needsAddress": "먼저 ComfyUI 주소를 입력하세요.",
+        "reference": {
+          "title": "ComfyUI 모델 참조",
+          "slots": "이 워크플로에는 모델 노드가 {{count}}개 있습니다. 모델을 클릭하면 자동으로 입력됩니다.",
+          "noSlots": "이 워크플로에는 모델 로더 노드(CheckpointLoader / UNETLoader 등)가 없어 자동 입력이 불가능합니다.",
+          "noLoader": "이 워크플로에서 입력 가능한 모델 노드를 찾지 못했습니다.",
+          "inserted": "{{count}}개 노드에 입력했습니다."
+        }
       }
     },
     "mediaStorage": {

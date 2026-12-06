@@ -8691,6 +8691,23 @@
         "referenceFileMax": "Reference file limit",
         "referenceLinkMax": "Reference link limit",
         "referenceFileTypes": "File types (comma-separated)"
+      },
+      "comfyui": {
+        "modelLabel": "ComfyUI model",
+        "modelPlaceholder": "Select a model to reference",
+        "fetch": "Fetch models",
+        "fetchHint": "Read the installed model list from the ComfyUI instance",
+        "fetchSuccess": "Fetched {{count}} models.",
+        "fetchEmpty": "This ComfyUI instance returned no models.",
+        "fetchFailed": "Could not fetch models. Check that ComfyUI is running and the address is correct.",
+        "needsAddress": "Enter the ComfyUI address first.",
+        "reference": {
+          "title": "Reference a ComfyUI model",
+          "slots": "This workflow has {{count}} model node(s). Click a model to write it in.",
+          "noSlots": "This workflow has no model loader node (CheckpointLoader / UNETLoader …), so nothing can be written automatically.",
+          "noLoader": "No writable model node was found in this workflow.",
+          "inserted": "Written into {{count}} node(s)."
+        }
       }
     },
     "mediaStorage": {

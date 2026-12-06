@@ -8691,6 +8691,23 @@
         "referenceFileMax": "ရည်ညွှန်းဖိုင် အကန့်အသတ်",
         "referenceLinkMax": "ရည်ညွှန်းလင့်ခ် အကန့်အသတ်",
         "referenceFileTypes": "ဖိုင်အမျိုးအစားများ (ကော်မာဖြင့် ခွဲရန်)"
+      },
+      "comfyui": {
+        "modelLabel": "Model ComfyUI",
+        "modelPlaceholder": "Pilih model untuk dirujuk",
+        "fetch": "Tarik model",
+        "fetchHint": "Baca senarai model yang dipasang daripada instans ComfyUI",
+        "fetchSuccess": "{{count}} model telah ditarik.",
+        "fetchEmpty": "Instans ComfyUI ini tidak mengembalikan sebarang model.",
+        "fetchFailed": "Gagal menarik model. Semak ComfyUI sedang berjalan dan alamatnya betul.",
+        "needsAddress": "Masukkan alamat ComfyUI dahulu.",
+        "reference": {
+          "title": "Rujuk model ComfyUI",
+          "slots": "Aliran kerja ini mempunyai {{count}} nod model. Klik model untuk menulisnya.",
+          "noSlots": "Aliran kerja ini tiada nod pemuat model (CheckpointLoader / UNETLoader dll.), jadi tiada boleh ditulis secara automatik.",
+          "noLoader": "Tiada nod model yang boleh ditulis ditemui dalam aliran kerja ini.",
+          "inserted": "Ditulis ke dalam {{count}} nod."
+        }
       }
     },
     "mediaStorage": {

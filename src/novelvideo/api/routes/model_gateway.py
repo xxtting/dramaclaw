@@ -50,6 +50,10 @@ from novelvideo.official_media_catalog_remote import (
 from novelvideo.model_gateway_runtime import refresh_model_gateway_runtime
 from novelvideo.agent_llm_presets import list_agent_llm_presets
 from novelvideo.model_discovery import ModelDiscoveryError, fetch_models
+from novelvideo.comfyui_model_discovery import (
+    ComfyUiDiscoveryError,
+    fetch_comfyui_models,
+)
 from novelvideo.service_operation_gate import (
     ServiceOperationExcluded,
     require_legacy_local_service_operation,
@@ -209,6 +213,15 @@ class AgentLlmModelDiscoveryBody(BaseModel):
 
 class AgentLlmPresetBody(BaseModel):
     preset_id: str = Field(alias="presetId")
+
+
+class ComfyUiModelDiscoveryBody(BaseModel):
+    """ComfyUI 模型发现请求。
+
+    ``baseUrl`` 可省略——此时回退到已保存的 ComfyUI 渠道地址。
+    """
+
+    base_url: str | None = Field(default=None, alias="baseUrl")
 
 
 class MediaRelayConfigBody(BaseModel):
@@ -788,6 +801,49 @@ async def discover_agent_llm_models(
         # 上游异常可能携带请求头与密钥，一律不外泄细节
         raise HTTPException(
             status_code=502, detail="model discovery failed"
+        ) from None
+    return {"ok": True, "data": data}
+
+
+@router.post("/custom/newapi/comfyui/models")
+async def discover_comfyui_models(
+    body: ComfyUiModelDiscoveryBody,
+) -> dict[str, Any]:
+    """从 ComfyUI / Comfy Desktop 实例拉取可用模型清单。
+
+    ComfyUI 的模型文件留在它自己的 models/ 目录里，用户在「模型配置」里
+    直接选用已装好的 checkpoint，就要从这里把清单拉回去。
+
+    只做只读探测，不提交工作流、不改动 ComfyUI 状态。
+    """
+    try:
+        require_ce_gateway_management()
+    except PermissionError as exc:
+        raise _permission_error(exc) from exc
+
+    base_url = str(body.base_url or "").strip()
+    if not base_url:
+        # 回退到已保存的 ComfyUI 渠道地址
+        channel = get_newapi_provider_channel("comfyui") or {}
+        base_url = str(channel.get("baseUrl") or "").strip()
+    if not base_url:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "base_url_required", "message": "ComfyUI address is required"},
+        )
+
+    def discover() -> dict[str, Any]:
+        return fetch_comfyui_models(base_url).to_dict()
+
+    try:
+        data = await asyncio.to_thread(discover)
+    except ComfyUiDiscoveryError as exc:
+        raise HTTPException(
+            status_code=400, detail={"code": exc.code, "message": exc.message}
+        ) from None
+    except Exception:
+        raise HTTPException(
+            status_code=502, detail="ComfyUI model discovery failed"
         ) from None
     return {"ok": True, "data": data}
 
