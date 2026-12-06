@@ -23,6 +23,8 @@ const modelGatewayMocks = vi.hoisted(() => ({
   saveBrainClaw: vi.fn(),
   saveMediaRelay: vi.fn(),
   setCustomLlmMode: vi.fn(),
+  agentPresets: undefined as Array<Record<string, unknown>> | undefined,
+  discoverAgentModels: vi.fn(),
 }));
 const freezoneAgentConfigMocks = vi.hoisted(() => ({
   delete: vi.fn(),
@@ -86,6 +88,16 @@ vi.mock("@/lib/queries/model-gateway", () => ({
   useSaveOfficialConfig: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useSaveAgentLlmConfig: () => ({
     mutateAsync: modelGatewayMocks.saveAgent,
+    isPending: false,
+  }),
+  useAgentLlmPresets: () => ({
+    data: modelGatewayMocks.agentPresets
+      ? { data: { items: modelGatewayMocks.agentPresets } }
+      : undefined,
+    isLoading: false,
+  }),
+  useDiscoverAgentModels: () => ({
+    mutateAsync: modelGatewayMocks.discoverAgentModels,
     isPending: false,
   }),
   useSaveBrainClawConfig: () => ({
@@ -182,6 +194,7 @@ vi.mock("react-i18next", async () => {
         "settings.modelConfig.agent.inherit": "跟随当前渠道",
         "settings.modelConfig.agent.thirdParty": "第三方",
         "settings.modelConfig.agent.model": "模型名称",
+        "settings.modelConfig.agent.modelPlaceholder": "选择或输入模型名称",
         "settings.modelConfig.agent.thirdPartyHint": "需要兼容 Responses API",
         "settings.modelConfig.agent.save": "保存 Agent 配置",
         "settings.modelConfig.agent.saved": "Agent 模型配置已保存",
@@ -750,7 +763,11 @@ describe("SettingsDialog pages", () => {
     fireEvent.change(agentApiKey!, {
       target: { value: "sk-agent-secret" },
     });
-    fireEvent.change(screen.getByPlaceholderText("gpt-5.2-codex"), {
+    const agentModelInput = document.querySelector(
+      'input[name="agent-third-party-model"]',
+    );
+    expect(agentModelInput).not.toBeNull();
+    fireEvent.change(agentModelInput!, {
       target: { value: "vendor-agent-model" },
     });
     fireEvent.click(screen.getByRole("button", { name: "保存 Agent 配置" }));

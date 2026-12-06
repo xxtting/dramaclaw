@@ -48,6 +48,8 @@ from novelvideo.official_media_catalog_remote import (
     check_official_media_catalog_update,
 )
 from novelvideo.model_gateway_runtime import refresh_model_gateway_runtime
+from novelvideo.agent_llm_presets import list_agent_llm_presets
+from novelvideo.model_discovery import ModelDiscoveryError, fetch_models
 from novelvideo.service_operation_gate import (
     ServiceOperationExcluded,
     require_legacy_local_service_operation,
@@ -198,6 +200,15 @@ class AgentLlmConfigBody(BaseModel):
     base_url: str | None = Field(default=None, alias="baseUrl")
     api_key: str | None = Field(default=None, alias="apiKey")
     model: str | None = None
+
+
+class AgentLlmModelDiscoveryBody(BaseModel):
+    base_url: str = Field(alias="baseUrl")
+    api_key: str | None = Field(default=None, alias="apiKey")
+
+
+class AgentLlmPresetBody(BaseModel):
+    preset_id: str = Field(alias="presetId")
 
 
 class MediaRelayConfigBody(BaseModel):
@@ -734,6 +745,51 @@ async def save_agent_gateway_config(body: AgentLlmConfigBody) -> dict[str, Any]:
         ),
         "runtime": runtime,
     }
+
+
+@router.get("/agent/presets")
+async def list_agent_llm_presets_endpoint() -> dict[str, Any]:
+    """内置的第三方服务商快捷预设（Agent 模型）。"""
+    try:
+        require_ce_gateway_management()
+    except PermissionError as exc:
+        raise _permission_error(exc) from exc
+    return {"ok": True, "data": {"items": list_agent_llm_presets()}}
+
+
+@router.post("/agent/models")
+async def discover_agent_llm_models(
+    body: AgentLlmModelDiscoveryBody,
+) -> dict[str, Any]:
+    """从第三方 OpenAI 兼容网关拉取可用模型列表。
+
+    用于让用户不必手敲模型名。拉取失败时返回不含密钥的错误信息。
+    """
+    try:
+        require_ce_gateway_management()
+    except PermissionError as exc:
+        raise _permission_error(exc) from exc
+
+    base_url = str(body.base_url or "").strip()
+    if not base_url:
+        raise HTTPException(status_code=400, detail="baseUrl is required")
+    api_key = normalize_api_key(body.api_key)
+
+    def discover() -> dict[str, Any]:
+        return fetch_models(base_url, api_key).to_dict()
+
+    try:
+        data = await asyncio.to_thread(discover)
+    except ModelDiscoveryError as exc:
+        raise HTTPException(
+            status_code=400, detail={"code": exc.code, "message": exc.message}
+        ) from None
+    except Exception:
+        # 上游异常可能携带请求头与密钥，一律不外泄细节
+        raise HTTPException(
+            status_code=502, detail="model discovery failed"
+        ) from None
+    return {"ok": True, "data": data}
 
 
 @router.post("/custom/brainclaw/config")

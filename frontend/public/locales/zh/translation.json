@@ -8383,9 +8383,25 @@
         "inherit": "跟随当前渠道",
         "thirdParty": "第三方",
         "model": "模型名称",
-        "thirdPartyHint": "第三方服务需兼容 OpenAI Responses API 和工具调用；切换地址时需要重新输入 API Key。",
+        "thirdPartyHint": "第三方服务需兼容 OpenAI Responses API 与工具调用；切换地址时需要重新输入 API Key。若网关不支持 Responses API，虾导的 Agent 对话将不可用（其它渠道不受影响）。",
         "save": "保存 Agent 配置",
-        "saved": "Agent 模型配置已保存，新会话将使用最新配置。"
+        "saved": "Agent 模型配置已保存，新会话将使用最新配置。",
+        "quickAdd": {
+          "title": "快捷添加",
+          "description": "选择服务商自动填入网关地址与常用模型；也可填入任意兼容 OpenAI Responses API 的地址后拉取模型列表。",
+          "empty": "暂无可用预设",
+          "filled": "已填入该服务商的网关地址与推荐模型，填写 API Key 后即可保存。",
+          "provider": "服务商",
+          "selectPlaceholder": "选择服务商快速填充"
+        },
+        "discover": {
+          "action": "拉取模型",
+          "failed": "拉取模型列表失败，请检查网关地址与 API Key。",
+          "empty": "该网关未返回任何模型，请手动输入模型名称。",
+          "success": "已拉取到 {{count}} 个模型。",
+          "needsBaseUrl": "请先填写网关地址。"
+        },
+        "modelPlaceholder": "选择或输入模型名称"
       },
       "custom": {
         "description": "CE 使用本机 SQLite NewAPI。DramaClaw 会自动连接数据库、创建运行令牌并启用本地渠道。",

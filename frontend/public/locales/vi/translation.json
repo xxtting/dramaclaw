@@ -8322,9 +8322,25 @@
         "inherit": "Theo kênh hiện tại",
         "thirdParty": "Bên thứ ba",
         "model": "Tên mô hình",
-        "thirdPartyHint": "Dịch vụ phải tương thích với OpenAI Responses API và gọi công cụ. Hãy nhập lại API Key khi đổi endpoint.",
+        "thirdPartyHint": "Dịch vụ bên thứ ba cần hỗ trợ OpenAI Responses API và lệnh gọi công cụ; nhập lại khóa API khi đổi địa chỉ. Nếu gateway không hỗ trợ Responses API, trò chuyện Agent sẽ không dùng được (các kênh khác không bị ảnh hưởng).",
         "save": "Lưu cấu hình Agent",
-        "saved": "Đã lưu cấu hình mô hình Agent. Phiên mới sẽ dùng cấu hình mới nhất."
+        "saved": "Đã lưu cấu hình mô hình Agent. Phiên mới sẽ dùng cấu hình mới nhất.",
+        "quickAdd": {
+          "title": "Thêm nhanh",
+          "description": "Chọn nhà cung cấp để tự động điền URL gateway và các mô hình phổ biến. Bạn cũng có thể nhập bất kỳ điểm cuối nào tương thích OpenAI Responses API rồi kéo danh sách mô hình.",
+          "empty": "Không có mẫu dựng sẵn",
+          "filled": "Đã điền URL gateway và mô hình đề xuất. Thêm khóa API để lưu.",
+          "provider": "Nhà cung cấp",
+          "selectPlaceholder": "Chọn nhà cung cấp để điền nhanh"
+        },
+        "discover": {
+          "action": "Lấy mô hình",
+          "failed": "Không thể lấy danh sách mô hình. Kiểm tra URL gateway và khóa API.",
+          "empty": "Gateway không trả về mô hình nào. Hãy nhập tên mô hình thủ công.",
+          "success": "Đã lấy {{count}} mô hình.",
+          "needsBaseUrl": "Vui lòng nhập URL gateway trước."
+        },
+        "modelPlaceholder": "Chọn hoặc nhập tên mô hình"
       }
     },
     "mediaStorage": {

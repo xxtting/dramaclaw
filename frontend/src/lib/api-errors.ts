@@ -92,3 +92,83 @@ export async function jsonWithBackendError<T>(request: Promise<Response>): Promi
     throw error;
   }
 }
+
+// --- 通用响应错误解析（从 settings-dialog 提取，供各面板共用） ---
+
+export async function getRequestErrorMessage(
+  error: unknown,
+  fallback: string,
+): Promise<string> {
+  const requestError = error as {
+    data?: unknown;
+    response?: Response;
+    message?: unknown;
+  } | null;
+  // Ky 2 consumes the response body and exposes the parsed payload as error.data.
+  const data = requestError?.data;
+  if (typeof data === "string" && data.trim()) return data.trim();
+  const dataMessage = getResponseErrorMessage(data, "");
+  if (dataMessage) return dataMessage;
+
+  const response = requestError?.response;
+  if (response && !response.bodyUsed) {
+    try {
+      const text = (await response.clone().text()).trim();
+      if (text) {
+        try {
+          return getResponseErrorMessage(JSON.parse(text), text);
+        } catch {
+          return text;
+        }
+      }
+    } catch {
+      // Cloning can throw synchronously; error reporting must still reach the toast.
+    }
+  }
+  const message = requestError?.message;
+  return typeof message === "string" && message.trim()
+    ? message.trim()
+    : fallback;
+}
+
+export function getResponseErrorMessage(response: unknown, fallback: string): string {
+  if (response && typeof response === "object") {
+    const data = response as {
+      detail?: unknown;
+      error?: unknown;
+      message?: unknown;
+    };
+    for (const value of [data.detail, data.error, data.message]) {
+      if (typeof value === "string" && value.trim()) return value.trim();
+    }
+    const payload = (data as { data?: unknown }).data;
+    if (payload && typeof payload === "object") {
+      const result = (payload as { result?: unknown }).result;
+      if (result && typeof result === "object") {
+        const error = (result as { error?: unknown }).error;
+        if (typeof error === "string" && error.trim()) return error.trim();
+      }
+      const results = (payload as { results?: unknown }).results;
+      if (Array.isArray(results)) {
+        const failed = results.find(
+          (item) =>
+            item &&
+            typeof item === "object" &&
+            typeof (item as { error?: unknown }).error === "string" &&
+            Boolean(((item as { error?: string }).error ?? "").trim()),
+        ) as { error?: unknown } | undefined;
+        if (typeof failed?.error === "string" && failed.error.trim()) {
+          return failed.error.trim();
+        }
+      }
+    }
+    if (Array.isArray(data.detail)) {
+      const first = data.detail.find(
+        (item) => item && typeof item === "object",
+      ) as { msg?: unknown } | undefined;
+      if (typeof first?.msg === "string" && first.msg.trim())
+        return first.msg.trim();
+    }
+  }
+  return fallback;
+}

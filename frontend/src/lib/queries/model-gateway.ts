@@ -178,6 +178,28 @@ export interface SaveAgentLlmConfigInput {
   model?: string;
 }
 
+/** 内置的第三方服务商快捷预设。 */
+export interface AgentLlmPreset {
+  id: string;
+  label: string;
+  baseUrl: string;
+  models: string[];
+  docsUrl: string;
+  note: string;
+}
+
+/** 从网关拉取到的模型。 */
+export interface DiscoveredModel {
+  id: string;
+  ownedBy: string;
+  displayName: string;
+}
+
+export interface DiscoverAgentModelsInput {
+  baseUrl: string;
+  apiKey?: string;
+}
+
 export interface NewApiDatabaseConfigInput {
   sqlDsn?: string;
   sqlitePath?: string;
@@ -485,6 +507,36 @@ export function useSaveAgentLlmConfig() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.modelGateway() });
     },
+  });
+}
+
+export function useAgentLlmPresets(enabled = true) {
+  return useQuery({
+    queryKey: [...queryKeys.modelGateway(), "agent-presets"],
+    queryFn: ({ signal }) =>
+      api
+        .get("api/v1/model-gateway/agent/presets", { signal })
+        .json<OkResponse<{ items: AgentLlmPreset[] }>>(),
+    enabled,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useDiscoverAgentModels() {
+  return useMutation({
+    mutationFn: (input: DiscoverAgentModelsInput) =>
+      api
+        .post("api/v1/model-gateway/agent/models", {
+          json: input,
+          throwHttpErrors: false,
+        })
+        .json<
+          | OkResponse<{
+              models: DiscoveredModel[];
+              baseUrl: string;
+            }>
+          | ErrorResponse
+        >(),
   });
 }
 

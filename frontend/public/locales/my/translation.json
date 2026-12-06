@@ -8383,9 +8383,25 @@
         "inherit": "လက်ရှိ ချန်နယ်ကို လိုက်နာရန်",
         "thirdParty": "တတိယပါတီ",
         "model": "မော်ဒယ်အမည်",
-        "thirdPartyHint": "ဝန်ဆောင်မှုသည် OpenAI Responses API နှင့် tool calls ကို ထောက်ခံရမည်။ endpoint ပြောင်းလဲသည့်အခါ API key ကို ပြန်ထည့်ပါ။",
+        "thirdPartyHint": "Perkhidmatan pihak ketiga perlu menyokong OpenAI Responses API dan panggilan alat; masukkan semula kunci API apabila menukar alamat. Jika gateway tidak menyokong Responses API, sembang ejen tidak tersedia (saluran lain tidakjejaskan).",
         "save": "Agent ဆက်တင်များ သိမ်းရန်",
-        "saved": "Agent မော်ဒယ် ဆက်တင်များ သိမ်းပြီးပါပြီ။ စက်ရှင်အသစ်များသည် နောက်ဆုံး ဖွဲ့စည်းပုံကို အသုံးပြုမည်။"
+        "saved": "Agent မော်ဒယ် ဆက်တင်များ သိမ်းပြီးပါပြီ။ စက်ရှင်အသစ်များသည် နောက်ဆုံး ဖွဲ့စည်းပုံကို အသုံးပြုမည်။",
+        "quickAdd": {
+          "title": "Tambah pantas",
+          "description": "Pilih pembekal untuk mengisi URL gateway dan model popular secara automatik. Anda juga boleh memasukkan mana-mana alamat serasi OpenAI Responses API dan menarik senarai model.",
+          "empty": "Tiada pratetap tersedia",
+          "filled": "URL gateway dan model cadangan telah diisi. Tambah kunci API untuk menyimpan.",
+          "provider": "Pembekal",
+          "selectPlaceholder": "Pilih pembekal untuk mengisi"
+        },
+        "discover": {
+          "action": "Tarik model",
+          "failed": "Gagal menarik senarai model. Semak URL gateway dan kunci API.",
+          "empty": "Gateway tidak mengembalikan sebarang model. Masukkan nama model secara manual.",
+          "success": "{{count}} model telah ditarik.",
+          "needsBaseUrl": "Masukkan URL gateway dahulu."
+        },
+        "modelPlaceholder": "Pilih atau masukkan nama model"
       },
       "custom": {
         "description": "CE သည် SQLite ဖြင့် ထောက်ပံ့သော ဒေသဆိုင်ရာ NewAPI ကို အသုံးပြုသည်။ DramaClaw သည် database နှင့် ချိတ်ဆက်ပြီး runtime token ကို ဖန်တီးကာ ဒေသဆိုင်ရာ channel ကို အလိုအလျောက် ဖွင့်ပေးသည်။",

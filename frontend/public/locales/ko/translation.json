@@ -8383,9 +8383,25 @@
         "inherit": "현재 채널 설정 따르기",
         "thirdParty": "외부 서비스",
         "model": "모델 이름",
-        "thirdPartyHint": "서비스가 OpenAI Responses API와 도구 호출을 지원해야 합니다. 엔드포인트를 변경할 때는 API 키를 다시 입력해 주세요.",
+        "thirdPartyHint": "타사 서비스는 OpenAI Responses API와 도구 호출을 지원해야 합니다. 엔드포인트를 변경할 때는 API Key를 다시 입력하세요. 게이트웨이가 Responses API를 지원하지 않으면 에이전트 채팅을 사용할 수 없지만 다른 채널에는 영향이 없습니다.",
         "save": "에이전트 설정 저장",
-        "saved": "에이전트 모델 설정을 저장했습니다. 새 세션부터 최신 설정이 적용됩니다."
+        "saved": "에이전트 모델 설정을 저장했습니다. 새 세션부터 최신 설정이 적용됩니다.",
+        "quickAdd": {
+          "title": "빠른 추가",
+          "description": "제공업체를 선택하면 게이트웨이 주소와 자주 쓰는 모델이 자동으로 입력됩니다. OpenAI Responses API와 호환되는 주소를 직접 입력한 뒤 모델 목록을 불러올 수도 있습니다.",
+          "empty": "사용 가능한 프리셋이 없습니다",
+          "filled": "게이트웨이 주소와 추천 모델이 입력되었습니다. API Key를 입력하면 저장할 수 있습니다.",
+          "provider": "제공업체",
+          "selectPlaceholder": "제공업체를 선택해 자동 입력"
+        },
+        "discover": {
+          "action": "모델 불러오기",
+          "failed": "모델 목록을 불러오지 못했습니다. 게이트웨이 주소와 API Key를 확인하세요.",
+          "empty": "게이트웨이가 모델을 반환하지 않았습니다. 모델 이름을 직접 입력하세요.",
+          "success": "{{count}}개의 모델을 불러왔습니다.",
+          "needsBaseUrl": "먼저 게이트웨이 주소를 입력하세요."
+        },
+        "modelPlaceholder": "모델 이름을 선택하거나 입력하세요"
       },
       "custom": {
         "description": "CE는 SQLite 기반 로컬 NewAPI를 사용합니다. DramaClaw가 데이터베이스에 연결하고 런타임 토큰을 생성한 후 로컬 채널을 자동으로 활성화합니다.",

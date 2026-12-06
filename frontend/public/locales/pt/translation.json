@@ -8507,9 +8507,25 @@
         "inherit": "Seguir o canal atual",
         "thirdParty": "Terceiros",
         "model": "Nome do modelo",
-        "thirdPartyHint": "O serviço tem de suportar a OpenAI Responses API e invocações de ferramentas. Volte a introduzir a chave da API ao alterar o endpoint.",
+        "thirdPartyHint": "O serviço de terceiros precisa suportar a OpenAI Responses API e chamadas de ferramentas; introduza novamente a chave de API ao mudar o endpoint. Se o gateway não suportar a Responses API, o chat do Agente fica indisponível (os demais canais não são afetados).",
         "save": "Guardar definições do Agente",
-        "saved": "Definições do modelo do Agente guardadas. As novas sessões utilizam a configuração mais recente."
+        "saved": "Definições do modelo do Agente guardadas. As novas sessões utilizam a configuração mais recente.",
+        "quickAdd": {
+          "title": "Adição rápida",
+          "description": "Escolha um provedor para preencher automaticamente a URL do gateway e os modelos populares. Também pode inserir qualquer endpoint compatível com OpenAI Responses API e buscar a lista de modelos.",
+          "empty": "Nenhum predefinição disponível",
+          "filled": "URL do gateway e modelos recomendados preenchidos. Adicione a chave de API para salvar.",
+          "provider": "Provedor",
+          "selectPlaceholder": "Selecione um provedor para preencher"
+        },
+        "discover": {
+          "action": "Buscar modelos",
+          "failed": "Não foi possível buscar a lista de modelos. Verifique a URL do gateway e a chave de API.",
+          "empty": "O gateway não retornou modelos. Digite o nome do modelo manualmente.",
+          "success": "{{count}} modelos buscados.",
+          "needsBaseUrl": "Informe primeiro a URL do gateway."
+        },
+        "modelPlaceholder": "Selecione ou digite um nome de modelo"
       },
       "custom": {
         "description": "A CE utiliza uma NewAPI local baseada em SQLite. O DramaClaw liga-se à base de dados, cria um token de runtime e ativa automaticamente o canal local.",

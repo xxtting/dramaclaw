@@ -8383,9 +8383,25 @@
         "inherit": "Follow current channel",
         "thirdParty": "Third party",
         "model": "Model name",
-        "thirdPartyHint": "The service must support the OpenAI Responses API and tool calls. Re-enter the API key when changing the endpoint.",
+        "thirdPartyHint": "The service must support the OpenAI Responses API and tool calls. Re-enter the API key when changing the endpoint. If the gateway lacks Responses API support, Agent chat is unavailable (other channels are unaffected).",
         "save": "Save Agent settings",
-        "saved": "Agent model settings saved. New sessions use the latest configuration."
+        "saved": "Agent model settings saved. New sessions use the latest configuration.",
+        "quickAdd": {
+          "title": "Quick add",
+          "description": "Pick a provider to fill in the gateway URL and popular models. You can also enter any OpenAI Responses API compatible endpoint and pull its model list.",
+          "empty": "No presets available",
+          "filled": "Gateway URL and recommended models are filled in. Add the API key to save.",
+          "provider": "Provider",
+          "selectPlaceholder": "Select a provider to fill in"
+        },
+        "discover": {
+          "action": "Fetch models",
+          "failed": "Could not fetch the model list. Check the gateway URL and API key.",
+          "empty": "The gateway returned no models. Enter the model name manually.",
+          "success": "Fetched {{count}} models.",
+          "needsBaseUrl": "Enter the gateway URL first."
+        },
+        "modelPlaceholder": "Select or enter a model name"
       },
       "custom": {
         "description": "CE uses a local SQLite-backed NewAPI. DramaClaw connects the database, creates a runtime token, and enables the local channel automatically.",
