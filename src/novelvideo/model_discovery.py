@@ -141,7 +141,11 @@ def fetch_models(
 
     url = f"{normalized}/models"
     owns_client = client is None
-    http = client or httpx.Client(timeout=timeout, follow_redirects=True)
+    # trust_env=False: 第三方网关常在局域网或内网，走宿主的环境代理会被
+    # 代理拦截（实测局域网地址返回 502 Bad Gateway）。
+    http = client or httpx.Client(
+        timeout=timeout, follow_redirects=True, trust_env=False
+    )
     try:
         try:
             response = http.get(url, headers=headers)

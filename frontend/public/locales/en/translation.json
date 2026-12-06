@@ -8707,7 +8707,8 @@
           "noSlots": "This workflow has no model loader node (CheckpointLoader / UNETLoader …), so nothing can be written automatically.",
           "noLoader": "No writable model node was found in this workflow.",
           "inserted": "Written into {{count}} node(s)."
-        }
+        },
+        "addressHint": "ComfyUI may run locally or on another machine in the LAN; enter an address reachable from the machine running DramaClaw (e.g. http://192.168.0.33:8188). In Docker deployments use http://host.docker.internal:8188 for a local ComfyUI."
       }
     },
     "mediaStorage": {

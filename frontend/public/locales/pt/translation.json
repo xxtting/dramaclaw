@@ -8831,7 +8831,8 @@
           "noSlots": "Este fluxo não tem nó de carregamento de modelo (CheckpointLoader / UNETLoader …), então nada pode ser gravado automaticamente.",
           "noLoader": "Nenhum nó de modelo gravável foi encontrado neste fluxo.",
           "inserted": "Gravado em {{count}} nó(s)."
-        }
+        },
+        "addressHint": "O ComfyUI pode rodar localmente ou em outra máquina da LAN; informe um endereço acessível a partir da máquina que executa o DramaClaw (ex.: http://192.168.0.33:8188). Em implantações Docker, use http://host.docker.internal:8188 para o ComfyUI local."
       }
     },
     "mediaStorage": {

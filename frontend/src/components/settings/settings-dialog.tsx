@@ -5126,6 +5126,11 @@ function ProviderChannelRow({
             disabled={channelType?.supportsBaseUrlOverride === false}
             className="mt-1.5 h-9 rounded-md border-input/80 focus-visible:border-ring/70 focus-visible:ring-1 focus-visible:ring-ring/30"
           />
+          {isComfyUI ? (
+            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+              {t("settings.modelConfig.comfyui.addressHint")}
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-1.5 sm:self-end">
           {!isComfyUI ? (

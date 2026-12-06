@@ -240,7 +240,12 @@ def fetch_comfyui_models(
     """
     normalized = normalize_comfyui_base_url(base_url)
     owns_client = client is None
-    http = client or httpx.Client(timeout=timeout, follow_redirects=True)
+    # trust_env=False: ComfyUI 通常跑在局域网另一台机器上，而宿主往往配了
+    # HTTP 代理。走代理访问局域网地址会被代理拦截（实测返回 502 Bad
+    # Gateway），因此这里必须绕过环境里的代理设置。
+    http = client or httpx.Client(
+        timeout=timeout, follow_redirects=True, trust_env=False
+    )
 
     try:
         models, source = _fetch_with_fallback(http, normalized)

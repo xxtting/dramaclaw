@@ -163,3 +163,34 @@ class TestFetchComfyUiModels:
                 "http://127.0.0.1:8188", client=client
             )
         assert result.models == []
+
+class TestProxyBypass:
+    """局域网 ComfyUI 必须绕过宿主的环境代理。
+
+    宿主的 NO_PROXY 通常只豁免 127.0.0.1/localhost，不含局域网地址；
+    走代理访问局域网 ComfyUI 会被代理拦截（实测 502 Bad Gateway）。
+    """
+
+    def test_default_client_disables_env_proxy(self) -> None:
+        import httpx as _httpx
+
+        from novelvideo.comfyui_model_discovery import fetch_comfyui_models as _fetch
+
+        created: list[_httpx.Client] = []
+        original = _httpx.Client
+
+        def spy(*args, **kwargs):
+            client = original(*args, **kwargs)
+            created.append(client)
+            return client
+
+        _httpx.Client = spy  # type: ignore[assignment]
+        try:
+            with pytest.raises(Exception):
+                # 地址不可达也没关系，这里只关心 client 的构造参数
+                _fetch("http://192.168.0.33:8188", timeout=0.2)
+        finally:
+            _httpx.Client = original  # type: ignore[assignment]
+
+        assert created, "应当创建了默认 client"
+        assert created[0].trust_env is False

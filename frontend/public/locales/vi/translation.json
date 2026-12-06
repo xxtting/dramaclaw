@@ -8357,7 +8357,8 @@
           "noSlots": "Luồng này không có nút tải mô hình (CheckpointLoader / UNETLoader …), nên không thể ghi tự động.",
           "noLoader": "Không tìm thấy nút mô hình có thể ghi trong luồng này.",
           "inserted": "Đã ghi vào {{count}} nút."
-        }
+        },
+        "addressHint": "ComfyUI có thể chạy cục bộ hoặc trên máy khác trong LAN; nhập địa chỉ mà máy đang chạy DramaClaw truy cập được (ví dụ http://192.168.0.33:8188). Với bản triển khai Docker, dùng http://host.docker.internal:8188 cho ComfyUI cục bộ."
       }
     },
     "mediaStorage": {
