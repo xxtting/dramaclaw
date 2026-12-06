@@ -53,6 +53,7 @@ import {
 } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { safeLocalStorageSet } from "@/lib/localStorageQuota";
+import { matchMediaModelsToRoutes } from "@/lib/media-model-auto-match";
 import { cn } from "@/lib/utils";
 import {
   getRequestErrorMessage,
@@ -2635,16 +2636,21 @@ function FeatureModelsBlock({
         });
         continue;
       }
-      if (!current.upstreamKey) {
-        updateFeatureProviderChannel(provider, {
-          baseUrl: savedBaseUrl,
-          priority: channel.priority ?? current.priority,
-          settings: normalizeProviderChannelSettings(
-            channel.provider,
-            channel.settings ?? current.settings,
-          ),
-        });
-      }
+      // 后端是「已保存」的事实来源。渠道配置可能在别处被改过（弹窗里的
+      // 渠道管理、其它窗口、脚本），这里必须把 settings 同步回 store，
+      // 否则界面上的「路由模型名」和自动匹配都还看着旧数据。
+      //
+      // 只在 savedProviderChannels 变化时执行（下方 key 守卫），所以用户在
+      // 界面里改了但还没保存的编辑不会被覆盖。upstreamKey 后端不返回，
+      // 因此不传它，避免把已保存的密钥清空。
+      updateFeatureProviderChannel(provider, {
+        baseUrl: savedBaseUrl || current.baseUrl,
+        priority: channel.priority ?? current.priority,
+        settings: normalizeProviderChannelSettings(
+          channel.provider,
+          channel.settings ?? current.settings ?? {},
+        ),
+      });
     }
   }, [
     addFeatureProviderChannel,
@@ -3412,22 +3418,23 @@ function MediaModelsBlock({
     //   2. 同类型：路由标了媒体类型（image/video/audio），按能力兜底，
     //      同一类型的媒体模型会共用这个上游模型。
     if (excludeComfyUI) return;
-    const routeEntries = Object.entries(
-      readComfyUIRouteMeta(providerChannels.comfyui?.settings ?? {}),
-    ).filter(([, meta]) => Boolean(meta.modelName));
-    const hits: { row: (typeof mediaModelRows)[number]; modelName: string }[] = [];
-    for (const row of mediaModelRows) {
-      if (mediaModels[row.model]?.provider) continue;
-      const exact = routeEntries.find(([, meta]) => meta.modelName === row.model);
-      if (exact?.[1].modelName) {
-        hits.push({ row, modelName: exact[1].modelName });
-        continue;
-      }
-      const byType = routeEntries.find(([, meta]) => meta.mediaType === row.kind);
-      if (byType?.[1].modelName) {
-        hits.push({ row, modelName: byType[1].modelName });
-      }
-    }
+    // 后端保存的渠道配置是权威来源（可能刚在别处改过），store 里的可能
+    // 还停在旧数据；两边合并，后端优先。
+    const comfySettings = {
+      ...(providerChannels.comfyui?.settings ?? {}),
+      ...(savedChannelByProvider.get("comfyui")?.settings ?? {}),
+    };
+    const routeEntries = Object.values(readComfyUIRouteMeta(comfySettings));
+    const alreadyConfigured = new Set(
+      mediaModelRows
+        .filter((row) => Boolean(mediaModels[row.model]?.provider))
+        .map((row) => row.model),
+    );
+    const hits = matchMediaModelsToRoutes(
+      mediaModelRows.map((row) => ({ model: row.model, kind: row.kind })),
+      routeEntries,
+      alreadyConfigured,
+    );
     if (hits.length === 0) {
       toast.error(t("settings.modelConfig.mediaModels.autoMatchNone"));
       return;
@@ -3435,12 +3442,13 @@ function MediaModelsBlock({
     setLocalMediaModels((current) => {
       const next = { ...current };
       for (const hit of hits) {
-        const entry = next[hit.row.model];
-        next[hit.row.model] = {
+        const row = mediaModelRows.find((item) => item.model === hit.model);
+        const entry = next[hit.model];
+        next[hit.model] = {
           ...(entry ?? {}),
           provider: "comfyui",
-          upstreamModel: hit.modelName,
-          mediaType: entry?.mediaType ?? hit.row.kind,
+          upstreamModel: hit.upstreamModel,
+          mediaType: entry?.mediaType ?? row?.kind,
           enabled: entry?.enabled !== false,
           sortOrder: entry?.sortOrder ?? 100,
           config: entry?.config ?? {},
