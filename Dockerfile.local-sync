@@ -1,0 +1,39 @@
+# ============================================================================
+#  DramaClaw CE —— 本地增量镜像
+#
+#  用途：把本地二次开发的代码同步进官方预构建镜像，避免完整重建
+#  （完整构建要 cargo 编译 vtracer + uv sync 装 torch 全量依赖，30-60 分钟）。
+#
+#  原理：官方镜像里的 Python 包是 editable 安装
+#  （/app/.venv/lib/python3.12/site-packages/_editable_impl_supertale_ce.pth
+#   内容为 /app/src），所以覆盖 /app/src 下的源码即刻生效。
+#
+#  保留了官方镜像里的全部内容：
+#    - Codex 运行时（/usr/local/bin/codex-dramaclaw，codex-cli 0.162.0）
+#    - canvas worker pool、vtracer、openfilm 依赖
+#    - 已编译好的前端产物（前端改动请另行构建 web 镜像）
+# ============================================================================
+ARG BASE_IMAGE=claymore-registry.cn-chengdu.cr.aliyuncs.com/dramaclaw/dramaclaw:2.2.0
+FROM ${BASE_IMAGE}
+
+# --- 部署工具（novelvideo deploy 命令组） ---
+COPY src/novelvideo/local_deploy.py /app/src/novelvideo/local_deploy.py
+COPY src/novelvideo/local_deploy_cli.py /app/src/novelvideo/local_deploy_cli.py
+COPY src/novelvideo/__main__.py /app/src/novelvideo/__main__.py
+COPY src/novelvideo/cli.py /app/src/novelvideo/cli.py
+
+# --- 第三方模型配置增强：预设 + 模型发现 ---
+COPY src/novelvideo/agent_llm_presets.py /app/src/novelvideo/agent_llm_presets.py
+COPY src/novelvideo/model_discovery.py /app/src/novelvideo/model_discovery.py
+COPY src/novelvideo/api/routes/model_gateway.py /app/src/novelvideo/api/routes/model_gateway.py
+
+# 去掉可能残留的字节码，避免与新源码不一致
+RUN find /app/src -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
+
+# 冒烟检查：新模块可导入、预设可加载
+RUN /app/.venv/bin/python -c "\
+from novelvideo.agent_llm_presets import list_agent_llm_presets; \
+assert len(list_agent_llm_presets()) >= 10; \
+from novelvideo.model_discovery import fetch_models; \
+from novelvideo.local_deploy import DeployConfig; \
+print('local-sync image OK')"
