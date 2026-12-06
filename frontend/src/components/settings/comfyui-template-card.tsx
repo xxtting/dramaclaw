@@ -116,7 +116,7 @@ export function ComfyUiTemplateCard({
             className="h-8 min-w-40 text-[11px]"
             aria-label={t("settings.modelConfig.quick.comfyTemplateSelect")}
           >
-            <SelectValue />
+            <SelectValue>{selected.label}</SelectValue>
           </SelectTrigger>
           <SelectContent alignItemWithTrigger={false}>
             {templates.map((template) => (
