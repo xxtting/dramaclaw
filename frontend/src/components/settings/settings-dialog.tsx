@@ -640,7 +640,7 @@ function ModelConfigSection({ open }: { open: boolean }) {
             </>
           ) : null}
           {mode === "hybrid" ? (
-            <details className="mt-5 rounded-md border border-border/70">
+            <details open className="mt-5 rounded-md border border-border/70">
               <summary className="cursor-pointer px-3 py-3 text-xs font-medium text-foreground">
                 {t("settings.modelConfig.quick.comfyConfig")}
               </summary>
@@ -665,7 +665,7 @@ function ModelConfigSection({ open }: { open: boolean }) {
             </details>
           ) : null}
           {mode === "custom" && customLlmMode === "advanced" ? (
-            <details className="mt-5 rounded-md border border-border/70">
+            <details open className="mt-5 rounded-md border border-border/70">
               <summary className="cursor-pointer px-3 py-3 text-xs font-medium text-foreground">
                 {t("settings.modelConfig.quick.advanced")}
               </summary>

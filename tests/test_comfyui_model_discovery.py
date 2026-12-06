@@ -194,3 +194,91 @@ class TestProxyBypass:
 
         assert created, "应当创建了默认 client"
         assert created[0].trust_env is False
+
+class TestNewComfyUiModelsFormat:
+    """新版 ComfyUI（Comfy Desktop）的 /models 只返回目录名。"""
+
+    def test_folder_names_extracted(self) -> None:
+        from novelvideo.comfyui_model_discovery import _folder_names_from_payload
+
+        folders = _folder_names_from_payload(
+            ["checkpoints", "vae", "loras", "diffusion_models"]
+        )
+        assert folders == ["checkpoints", "vae", "loras", "diffusion_models"]
+
+    def test_non_model_folders_excluded(self) -> None:
+        from novelvideo.comfyui_model_discovery import _folder_names_from_payload
+
+        folders = _folder_names_from_payload(
+            ["checkpoints", "custom_nodes", "configs", "vae", "web"]
+        )
+        assert "custom_nodes" not in folders
+        assert "configs" not in folders
+        assert "web" not in folders
+        assert "checkpoints" in folders
+        assert "vae" in folders
+
+    def test_plain_string_list_is_not_treated_as_models(self) -> None:
+        from novelvideo.comfyui_model_discovery import _models_from_folder_payload
+
+        # 纯目录名不能被当成模型文件名
+        assert _models_from_folder_payload(["checkpoints", "vae"]) == []
+
+    def test_expands_folders_into_models(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/models":
+                return httpx.Response(200, json=["vae", "custom_nodes"])
+            if request.url.path == "/models/vae":
+                return httpx.Response(200, json=["ae.safetensors"])
+            return httpx.Response(404)
+
+        with httpx.Client(
+            transport=httpx.MockTransport(handler), base_url="http://comfy.local"
+        ) as client:
+            result = fetch_comfyui_models("http://127.0.0.1:8188", client=client)
+        assert [m.id for m in result.models] == ["ae.safetensors"]
+        assert result.models[0].folder == "vae"
+
+
+class TestPortProbing:
+    """Comfy Desktop 端口是动态的：8188 被占用时顺延到 8189。"""
+
+    def test_probes_alternate_local_ports(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.port == 8189:
+                return httpx.Response(
+                    200, json={"checkpoints": ["real.safetensors"]}
+                )
+            raise httpx.ConnectError("refused")
+
+        with httpx.Client(
+            transport=httpx.MockTransport(handler), base_url="http://comfy.local"
+        ) as client:
+            result = fetch_comfyui_models("http://127.0.0.1:8188", client=client)
+        assert result.base_url == "http://127.0.0.1:8189"
+        assert [m.id for m in result.models] == ["real.safetensors"]
+
+    def test_does_not_probe_for_remote_hosts(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError("refused")
+
+        with httpx.Client(
+            transport=httpx.MockTransport(handler), base_url="http://comfy.local"
+        ) as client:
+            with pytest.raises(ComfyUiDiscoveryError) as exc:
+                fetch_comfyui_models(
+                    "http://192.168.0.33:8188", client=client
+                )
+        assert exc.value.code == "network_error"
+
+    def test_probing_can_be_disabled(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError("refused")
+
+        with httpx.Client(
+            transport=httpx.MockTransport(handler), base_url="http://comfy.local"
+        ) as client:
+            with pytest.raises(ComfyUiDiscoveryError):
+                fetch_comfyui_models(
+                    "http://127.0.0.1:8188", client=client, probe_ports=False
+                )

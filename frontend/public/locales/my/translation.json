@@ -8708,7 +8708,7 @@
           "noLoader": "Tiada nod model yang boleh ditulis ditemui dalam aliran kerja ini.",
           "inserted": "Ditulis ke dalam {{count}} nod."
         },
-        "addressHint": "ComfyUI boleh berjalan secara tempatan atau pada mesin lain dalam LAN; masukkan alamat yang boleh dicapai dari mesin yang menjalankan DramaClaw (cth. http://192.168.0.33:8188). 对于 pemasangan Docker gunakan http://host.docker.internal:8188 untuk ComfyUI tempatan."
+        "addressHint": "ComfyUI boleh berjalan secara tempatan atau pada mesin lain dalam LAN; masukkan alamat yang boleh dicapai dari mesin yang menjalankan DramaClaw. Comfy Desktop memilih port secara dinamik (8188 bertukar kepada 8189 jika digunakan); jika alamat tidak dapat dicapai, port tempatan biasa akan dicuba secara automatik. Untuk pemasangan Docker gunakan http://host.docker.internal:8188."
       }
     },
     "mediaStorage": {
