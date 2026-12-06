@@ -126,7 +126,14 @@ import { AgentKeySettings } from "./agent-key-settings";
 import { AgentLlmPanel } from "./agent-llm-panel";
 import { ComfyUiModelReference } from "./comfyui-model-reference";
 import { ComfyUiTemplateCard } from "./comfyui-template-card";
-import { COMFYUI_WORKFLOW_TEMPLATES } from "@/lib/comfyui-templates";
+import {
+  ComfyUiModelNameSelect,
+  ComfyUiWorkflowIdSelect,
+} from "./comfyui-selects";
+import {
+  COMFYUI_WORKFLOW_TEMPLATES,
+  type ComfyUiWorkflowTemplate,
+} from "@/lib/comfyui-templates";
 import { insertModelIntoWorkflow } from "@/lib/comfyui-workflow-model";
 import {
   buildComfyUIWorkflowRoutes,
@@ -642,6 +649,7 @@ function ModelConfigSection({ open }: { open: boolean }) {
                     }
                     savedEmbeddingModel={config?.provisioner?.embeddingModel}
                     savedMediaModels={config?.provisioner?.mediaModels ?? {}}
+                    comfyWorkflowTemplates={COMFYUI_WORKFLOW_TEMPLATES}
                   />
                 </>
               ) : null}
@@ -669,6 +677,7 @@ function ModelConfigSection({ open }: { open: boolean }) {
                   }
                   savedEmbeddingModel={config?.provisioner?.embeddingModel}
                   savedMediaModels={config?.provisioner?.mediaModels ?? {}}
+                  comfyWorkflowTemplates={COMFYUI_WORKFLOW_TEMPLATES}
                   mediaOnly
                   comfyOnly
                 />
@@ -694,6 +703,7 @@ function ModelConfigSection({ open }: { open: boolean }) {
                   }
                   savedEmbeddingModel={config?.provisioner?.embeddingModel}
                   savedMediaModels={config?.provisioner?.mediaModels ?? {}}
+                  comfyWorkflowTemplates={COMFYUI_WORKFLOW_TEMPLATES}
                 />
               </div>
             </details>
@@ -2494,6 +2504,7 @@ function FeatureModelsBlock({
   comfyOnly = false,
   excludeComfyUI = false,
   channelTypesEnabled = true,
+  comfyWorkflowTemplates,
 }: {
   showAdvancedLlm?: boolean;
   newApiBaseUrl: string;
@@ -2505,6 +2516,8 @@ function FeatureModelsBlock({
   comfyOnly?: boolean;
   excludeComfyUI?: boolean;
   channelTypesEnabled?: boolean;
+  /** 内置模板，用于给 ComfyUI 的模型名与工作流 id 提供下拉候选。 */
+  comfyWorkflowTemplates?: readonly ComfyUiWorkflowTemplate[];
 }) {
   const { t } = useTranslation();
   const featureModels = useSettingsStore(
@@ -2714,6 +2727,7 @@ function FeatureModelsBlock({
         channelTypesLoading={channelTypesQuery.isLoading}
         allowedProviders={comfyOnly ? ["comfyui"] : undefined}
         excludedProviders={excludeComfyUI ? ["comfyui"] : undefined}
+        comfyWorkflowTemplates={comfyWorkflowTemplates}
       />
 
       {!mediaOnly && showAdvancedLlm ? (
@@ -4417,6 +4431,7 @@ function ProviderChannelsBlock({
   channelTypesLoading,
   allowedProviders,
   excludedProviders,
+  comfyWorkflowTemplates,
 }: {
   savedProviderChannels: SavedProviderChannelConfig[];
   newApiBaseUrl: string;
@@ -4425,6 +4440,8 @@ function ProviderChannelsBlock({
   channelTypesLoading: boolean;
   allowedProviders?: readonly string[];
   excludedProviders?: readonly string[];
+  /** 内置模板，用于给 ComfyUI 的模型名与工作流 id 提供下拉候选。 */
+  comfyWorkflowTemplates?: readonly ComfyUiWorkflowTemplate[];
 }) {
   const { t } = useTranslation();
   const providerChannels = useSettingsStore(
@@ -4641,6 +4658,7 @@ function ProviderChannelsBlock({
                 savedChannel={savedChannelByProvider.get(provider)}
                 newApiBaseUrl={newApiBaseUrl}
                 database={database}
+                comfyWorkflowTemplates={comfyWorkflowTemplates}
               />
             ))}
           </div>
@@ -4676,12 +4694,15 @@ function ProviderChannelRow({
   savedChannel,
   newApiBaseUrl,
   database,
+  comfyWorkflowTemplates,
 }: {
   provider: FeatureModelProvider;
   channelType: NewApiChannelType | undefined;
   savedChannel: SavedProviderChannelConfig | undefined;
   newApiBaseUrl: string;
   database: NewApiDatabaseConfigInput | undefined;
+  /** 内置模板，用于给模型名与工作流 id 提供下拉候选。 */
+  comfyWorkflowTemplates?: readonly ComfyUiWorkflowTemplate[];
 }) {
   const { t } = useTranslation();
   const channel = useSettingsStore(
@@ -4953,6 +4974,7 @@ function ProviderChannelRow({
             updateFeatureProviderChannel(provider, { settings })
           }
           baseUrl={channel?.baseUrl ?? ""}
+          templates={comfyWorkflowTemplates}
         />
       ) : null}
     </div>
@@ -4991,11 +5013,14 @@ function ComfyUIWorkflowsEditor({
   settings,
   onChange,
   baseUrl,
+  templates,
 }: {
   settings: Record<string, unknown>;
   onChange: (settings: Record<string, unknown>) => void;
   /** ComfyUI 实例地址，用于拉取模型清单。 */
   baseUrl?: string;
+  /** 内置模板，用于给模型名与工作流 id 提供下拉候选。 */
+  templates?: readonly ComfyUiWorkflowTemplate[];
 }) {
   const { t } = useTranslation();
   const workflows = readComfyUIWorkflows(settings);
@@ -5003,6 +5028,25 @@ function ComfyUIWorkflowsEditor({
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [expandedWorkflows, setExpandedWorkflows] = useState<Set<string>>(
     () => new Set(),
+  );
+
+  // 下拉候选：模板里的模型名与工作流 id，加上当前已配置的工作流 id
+  const templateModelNames = useMemo(
+    () => Array.from(new Set((templates ?? []).map((item) => item.model))),
+    [templates],
+  );
+  const templateWorkflowIds = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          (templates ?? []).flatMap((item) => Object.keys(item.workflows)),
+        ),
+      ),
+    [templates],
+  );
+  const workflowIdCandidates = useMemo(
+    () => Array.from(new Set([...Object.keys(workflows), ...templateWorkflowIds])),
+    [workflows, templateWorkflowIds],
   );
 
   const writeConfig = (
@@ -5109,13 +5153,15 @@ function ComfyUIWorkflowsEditor({
         <Label className="text-xs text-muted-foreground">
           {t("settings.modelConfig.featureModels.comfyModelName")}
         </Label>
-        <Input
+        <ComfyUiModelNameSelect
           value={model}
-          onChange={(event) => writeConfig(event.target.value, workflows)}
+          onChange={(next) => writeConfig(next, workflows)}
+          baseUrl={baseUrl}
+          extraNames={templateModelNames}
           placeholder={t(
             "settings.modelConfig.featureModels.comfyModelPlaceholder",
           )}
-          className="mt-1 h-8"
+          className="mt-1"
         />
       </div>
       <div className="mt-3 space-y-3">
@@ -5131,15 +5177,14 @@ function ComfyUIWorkflowsEditor({
                 {t("settings.modelConfig.featureModels.comfyWorkflowId")}
               </Label>
               <div className="flex items-center gap-2">
-                <Input
-                  defaultValue={workflowId}
-                  onBlur={(event) =>
-                    renameWorkflow(workflowId, event.target.value)
-                  }
+                <ComfyUiWorkflowIdSelect
+                  key={workflowId}
+                  value={workflowId}
+                  onChange={(next) => renameWorkflow(workflowId, next)}
+                  candidateIds={workflowIdCandidates}
                   placeholder={t(
                     "settings.modelConfig.featureModels.comfyWorkflowIdPlaceholder",
                   )}
-                  className="mt-1 h-8"
                 />
                 <Button
                   type="button"

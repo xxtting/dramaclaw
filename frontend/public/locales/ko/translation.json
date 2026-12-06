@@ -8601,7 +8601,13 @@
           "PREVIZ_BLOCKOUT": "참조 이미지로 프리비즈 블록아웃 제작",
           "COGNEE": "① 콘텐츠 이해 및 지식 추출(LLM)"
         },
-        "addChannel": "채널 추가"
+        "addChannel": "채널 추가",
+        "comfySelectOpen": "옵션 펼치기",
+        "comfySelectEmpty": "옵션 없음",
+        "comfyModelSelectEmpty": "모델을 가져오지 못했습니다. 드롭다운을 열면 ComfyUI에서 목록을 가져옵니다.",
+        "comfyModelSelectHint": "드롭다운에는 로컬 ComfyUI의 모델 목록이 표시됩니다. 직접 입력도 가능합니다.",
+        "comfyWorkflowSelectEmpty": "선택 가능한 워크플로 id가 없습니다. 직접 입력하세요.",
+        "comfyWorkflowSelectHint": "드롭다운에는 설정된 워크플로와 내장 템플릿의 워크플로가 표시됩니다. 직접 입력도 가능합니다."
       },
       "embeddingModel": {
         "title": "② 벡터화 및 의미 기반 검색(임베딩)",

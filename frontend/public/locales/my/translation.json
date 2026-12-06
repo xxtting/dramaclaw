@@ -8601,7 +8601,13 @@
           "PREVIZ_BLOCKOUT": "Reference ပုံများမှ Previz blockout များကို တည်ဆောက်ရန်",
           "COGNEE": "① အကြောင်းအရာ နားလည်ခြင်းနှင့် အသိပညာ ထုတ်ယူခြင်း (LLM)"
         },
-        "addChannel": "Channel ထည့်ရန်"
+        "addChannel": "Channel ထည့်ရန်",
+        "comfySelectOpen": "Tunjukkan pilihan",
+        "comfySelectEmpty": "Tiada pilihan",
+        "comfyModelSelectEmpty": "Tiada model diambil. Buka lungsur untuk mengambil senarai daripada ComfyUI.",
+        "comfyModelSelectHint": "Lungsur memaparkan model daripada instance ComfyUI anda; anda juga boleh menaip nama sendiri.",
+        "comfyWorkflowSelectEmpty": "Tiada id aliran kerja tersedia; anda boleh menaip.",
+        "comfyWorkflowSelectHint": "Lungsur memaparkan aliran kerja yang dikonfigurasi dan yang disediakan oleh templat terbina dalam; anda juga boleh menaip."
       },
       "embeddingModel": {
         "title": "② Vector ပြောင်းခြင်းနှင့် Semantic ရှာဖွေခြင်း (Embedding)",

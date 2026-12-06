@@ -8725,7 +8725,13 @@
           "COGNEE": "① Compreensão de conteúdo e extração de conhecimento (LLM)",
           "PREVIZ_BLOCKOUT": "Build Previz blockouts from reference images"
         },
-        "addChannel": "Adicionar canal"
+        "addChannel": "Adicionar canal",
+        "comfySelectOpen": "Mostrar opções",
+        "comfySelectEmpty": "Sem opções",
+        "comfyModelSelectEmpty": "Nenhum modelo obtido. Abrir a lista tenta obter a lista do ComfyUI.",
+        "comfyModelSelectHint": "A lista mostra os modelos da sua instância ComfyUI; também pode escrever um nome personalizado.",
+        "comfyWorkflowSelectEmpty": "Nenhum id de fluxo disponível; pode escrever um.",
+        "comfyWorkflowSelectHint": "A lista mostra os fluxos configurados e os dos modelos internos; também pode escrever um."
       },
       "embeddingModel": {
         "title": "② Vetorização e pesquisa semântica (Embedding)",

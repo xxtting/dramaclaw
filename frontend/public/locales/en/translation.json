@@ -8601,7 +8601,13 @@
           "PREVIZ_BLOCKOUT": "Build Previz blockouts from reference images",
           "COGNEE": "① Content Understanding & Knowledge Extraction (LLM)"
         },
-        "addChannel": "Add channel"
+        "addChannel": "Add channel",
+        "comfySelectOpen": "Show options",
+        "comfySelectEmpty": "No options",
+        "comfyModelSelectEmpty": "No models fetched. Opening the dropdown tries to fetch the list from ComfyUI.",
+        "comfyModelSelectHint": "The dropdown lists models from your ComfyUI instance; you can also type a custom name.",
+        "comfyWorkflowSelectEmpty": "No workflow ids available; you can type one.",
+        "comfyWorkflowSelectHint": "The dropdown lists configured workflows and those provided by built-in templates; you can also type one."
       },
       "embeddingModel": {
         "title": "② Vectorization & Semantic Search (Embedding)",

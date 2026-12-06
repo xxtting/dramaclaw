@@ -8601,7 +8601,13 @@
           "PREVIZ_BLOCKOUT": "预演台从参考图生成白模",
           "COGNEE": "① 内容理解与知识抽取（LLM）"
         },
-        "addChannel": "添加频道"
+        "addChannel": "添加频道",
+        "comfySelectOpen": "展开选项",
+        "comfySelectEmpty": "没有可选项",
+        "comfyModelSelectEmpty": "没有拉取到模型。展开下拉会尝试从 ComfyUI 拉取清单。",
+        "comfyModelSelectHint": "下拉里是本机 ComfyUI 的模型清单；也可以直接输入自定义名称。",
+        "comfyWorkflowSelectEmpty": "没有可选的工作流 id，可以直接输入。",
+        "comfyWorkflowSelectHint": "下拉里是已配置的工作流与内置模板提供的工作流；也可以直接输入。"
       },
       "embeddingModel": {
         "title": "② 向量化与语义检索（Embedding）",

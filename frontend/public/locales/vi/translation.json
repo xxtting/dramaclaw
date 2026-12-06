@@ -8214,7 +8214,13 @@
           "COGNEE": "① Hiểu nội dung & trích xuất tri thức (LLM)",
           "FREEZONE_RECIPE_COMPILER": "Biên dịch và thực thi Recipe Freezone"
         },
-        "addChannel": "Thêm kênh"
+        "addChannel": "Thêm kênh",
+        "comfySelectOpen": "Hiện tùy chọn",
+        "comfySelectEmpty": "Không có tùy chọn",
+        "comfyModelSelectEmpty": "Chưa lấy được mô hình. Mở danh sách thử lấy từ ComfyUI.",
+        "comfyModelSelectHint": "Danh sách hiển thị mô hình từ phiên bản ComfyUI của bạn; bạn cũng có thể nhập tên tùy chỉnh.",
+        "comfyWorkflowSelectEmpty": "Không có id luồng công việc nào; bạn có thể nhập.",
+        "comfyWorkflowSelectHint": "Danh sách hiển thị luồng đã cấu hình và các luồng từ mẫu tích hợp; bạn cũng có thể nhập."
       },
       "embeddingModel": {
         "title": "② Vector hoá & tìm kiếm ngữ nghĩa (Embedding)",
