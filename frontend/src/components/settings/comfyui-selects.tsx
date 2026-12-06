@@ -169,7 +169,9 @@ export function ComfyUiModelNameSelect({
       onOpenChange={(open) => {
         // 展开时拉一次本机 ComfyUI 的模型清单；与「引用 COMFYUI 模型」
         // 面板共用同一份 react-query 缓存，不会重复请求。
-        if (open && !query.data && !query.isFetching && baseUrl?.trim()) {
+        // 地址留空时后端会回退到该渠道自己保存的地址，所以不能因为
+        // 没有 baseUrl 就不拉。
+        if (open && !query.data && !query.isFetching) {
           void query.refetch();
         }
       }}

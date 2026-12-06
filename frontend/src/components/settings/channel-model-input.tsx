@@ -17,6 +17,7 @@ import {
   useUpstreamModels,
   type ChannelModelsInput,
 } from "@/lib/queries/model-gateway";
+import { useSettingsStore } from "@/stores/settingsStore";
 import { cn } from "@/lib/utils";
 
 interface ChannelModelInputProps extends ChannelModelsInput {
@@ -25,13 +26,6 @@ interface ChannelModelInputProps extends ChannelModelsInput {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
-  /**
-   * ComfyUI 渠道的实例地址。
-   *
-   * ComfyUI 的模型在它自己的 models/ 目录里，既不在 NewAPI 渠道里、也不在
-   * 上游的 /v1/models 里，只能从实例拉。provider=comfyui 时用这个地址。
-   */
-  comfyBaseUrl?: string;
 }
 
 /**
@@ -43,17 +37,18 @@ interface ChannelModelInputProps extends ChannelModelsInput {
  *   - 直连上游（`/v1/models`）：用已保存的渠道凭证直接请求上游，不要求先
  *     同步 NewAPI 渠道，并且失败原因可诊断。
  *
- * ComfyUI 走第三路：从 ComfyUI 实例拉它自己 models/ 目录里的清单。
+ * ComfyUI 走第三路：从 ComfyUI 实例拉它自己 models/ 目录里的清单。地址从
+ * store 里已保存的 ComfyUI 渠道取；取不到时后端会回退到该渠道自己保存的
+ * 地址，所以这里不能因为没有地址就不拉。
  */
-function useModelSources(
-  input: ChannelModelsInput & { comfyBaseUrl?: string },
-) {
+function useModelSources(input: ChannelModelsInput) {
   const isComfy = input.provider === "comfyui";
   const channelQuery = useChannelModels(input);
   const upstreamQuery = useUpstreamModels(input);
-  const comfyQuery = useComfyUiModels(
-    isComfy ? (input.comfyBaseUrl ?? "") : undefined,
+  const comfyBaseUrl = useSettingsStore(
+    (s) => s.featureModelConfig.providerChannels.comfyui?.baseUrl ?? "",
   );
+  const comfyQuery = useComfyUiModels(isComfy ? comfyBaseUrl : undefined);
 
   const channelModels = channelQuery.data?.data.models ?? [];
   const upstreamOutcome: UpstreamModelsOutcome | undefined = upstreamQuery.data
@@ -76,7 +71,7 @@ function useModelSources(
     : [];
 
   const canFetch = isComfy
-    ? Boolean(input.comfyBaseUrl?.trim())
+    ? true
     : Boolean(
         input.provider &&
           input.newApiBaseUrl &&
@@ -86,10 +81,11 @@ function useModelSources(
     channelQuery.isFetching ||
     upstreamQuery.isFetching ||
     comfyQuery.isFetching;
-  const hasFetched =
-    channelQuery.data !== undefined ||
-    upstreamQuery.data !== undefined ||
-    comfyQuery.data !== undefined;
+  // 是否已经拉过，必须按 provider 分开判断：先在别的供应商拉过、再切到
+  // ComfyUI 时，不能因为「拉过」就跳过 ComfyUI 那一路。
+  const hasFetched = isComfy
+    ? comfyQuery.data !== undefined
+    : channelQuery.data !== undefined || upstreamQuery.data !== undefined;
 
   const fetchAll = () => {
     if (!canFetch) return;
@@ -105,9 +101,7 @@ function useModelSources(
     return {
       models: comfyModels,
       source: (comfyModels.length > 0 ? "comfyui" : "none") as ModelSource,
-      errorCode: comfyQuery.isError
-        ? (comfyQuery.error?.message ? "network_error" : undefined)
-        : undefined,
+      errorCode: comfyQuery.isError ? "network_error" : undefined,
       canFetch,
       isFetching,
       hasFetched,
@@ -133,7 +127,6 @@ export function ChannelModelInput(props: ChannelModelInputProps) {
       provider: props.provider,
       newApiBaseUrl: props.newApiBaseUrl,
       database: props.database,
-      comfyBaseUrl: props.comfyBaseUrl,
     });
 
   return (

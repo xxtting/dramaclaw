@@ -3283,8 +3283,6 @@ function MediaModelsBlock({
   const providerChannels = useSettingsStore(
     (s) => s.featureModelConfig.providerChannels,
   );
-  // ComfyUI 渠道的实例地址：媒体模型走 ComfyUI 时要从这里拉模型清单
-  const comfyChannelBaseUrl = providerChannels.comfyui?.baseUrl ?? "";
   const setMediaModels = useSettingsStore((s) => s.setMediaModels);
   const saveProviderChannels = useSaveProviderChannels();
   const saveMediaModels = useSaveMediaModels();
@@ -3652,7 +3650,6 @@ function MediaModelsBlock({
                   provider={value}
                   newApiBaseUrl={newApiBaseUrl}
                   database={database}
-                  comfyBaseUrl={comfyChannelBaseUrl}
                   value={entry?.upstreamModel ?? ""}
                   onChange={(model) =>
                     setLocalMediaModels((prev) => ({
