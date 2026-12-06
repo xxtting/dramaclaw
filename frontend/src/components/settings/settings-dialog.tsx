@@ -126,6 +126,10 @@ import { AgentKeySettings } from "./agent-key-settings";
 import { AgentLlmPanel } from "./agent-llm-panel";
 import { ComfyUiModelReference } from "./comfyui-model-reference";
 import { insertModelIntoWorkflow } from "@/lib/comfyui-workflow-model";
+import {
+  buildChannelTypeMap,
+  buildProviderChannelOptions,
+} from "@/lib/provider-channel-options";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -1673,6 +1677,7 @@ const CUSTOM_PROVIDER_CHANNEL_TYPES: Readonly<Record<string, number>> = {
   fal_ai: 61,
   comfyui: 63,
 };
+
 
 function customProviderChannelType(provider: string): number | undefined {
   return CUSTOM_PROVIDER_CHANNEL_TYPES[provider];
@@ -4682,7 +4687,7 @@ function ProviderChannelsBlock({
   );
   const saveProviderChannels = useSaveProviderChannels();
   const channelTypeByProvider = useMemo(
-    () => new Map(channelTypes.map((item) => [item.provider, item])),
+    () => buildChannelTypeMap(channelTypes),
     [channelTypes],
   );
 
@@ -4704,22 +4709,23 @@ function ProviderChannelsBlock({
         .sort(),
     [allowedProviderSet, excludedProviderSet, providerChannels],
   );
-  const providerOptions =
-    channelTypes.length > 0
-      ? channelTypes.filter(
-          (item) =>
-            item.status === 1 &&
-            (!allowedProviderSet || allowedProviderSet.has(item.provider)) &&
-            !excludedProviderSet.has(item.provider),
-        )
-      : FEATURE_MODEL_PROVIDERS.filter(
-          (provider) =>
-            (!allowedProviderSet || allowedProviderSet.has(provider)) &&
-            !excludedProviderSet.has(provider),
-        ).map((provider) => ({
-          provider,
-          name: featureProviderLabel(provider),
-        }));
+  const providerOptions = useMemo(
+    () =>
+      buildProviderChannelOptions({
+        channelTypes,
+        fallbackProviders: FEATURE_MODEL_PROVIDERS,
+        allowedProviders,
+        excludedProviders,
+        channelTypeByProvider,
+        labelFor: (provider) => featureProviderLabel(provider),
+      }),
+    [
+      channelTypes,
+      channelTypeByProvider,
+      allowedProviders,
+      excludedProviders,
+    ],
+  );
   const availableProviders = providerOptions.filter(
     (item) => !providerChannels[item.provider],
   );
