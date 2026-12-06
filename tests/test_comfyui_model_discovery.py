@@ -258,6 +258,25 @@ class TestPortProbing:
         assert result.base_url == "http://127.0.0.1:8189"
         assert [m.id for m in result.models] == ["real.safetensors"]
 
+    def test_probes_for_docker_internal_host(self) -> None:
+        """Docker 部署时 host.docker.internal 指向宿主，Comfy Desktop 常在那儿。"""
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.port == 8189:
+                return httpx.Response(
+                    200, json={"checkpoints": ["real.safetensors"]}
+                )
+            raise httpx.ConnectError("refused")
+
+        with httpx.Client(
+            transport=httpx.MockTransport(handler), base_url="http://comfy.local"
+        ) as client:
+            result = fetch_comfyui_models(
+                "http://host.docker.internal:8188", client=client
+            )
+        assert result.base_url == "http://host.docker.internal:8189"
+        assert [m.id for m in result.models] == ["real.safetensors"]
+
     def test_does_not_probe_for_remote_hosts(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
             raise httpx.ConnectError("refused")

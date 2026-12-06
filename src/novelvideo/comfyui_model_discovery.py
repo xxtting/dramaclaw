@@ -205,6 +205,18 @@ def fetch_comfyui_models(
 #: 顺延的；8000 是部分桌面封装版用的。
 COMMON_COMFYUI_PORTS = (8188, 8189, 8190, 8000, 8180)
 
+#: 指向本机的主机名。host.docker.internal 在容器里解析到宿主——
+#: Docker 部署时 Comfy Desktop 常跑在宿主机上，这个地址最常见。
+LOCAL_COMFYUI_HOSTS = frozenset(
+    {
+        "127.0.0.1",
+        "localhost",
+        "::1",
+        "0.0.0.0",
+        "host.docker.internal",
+    }
+)
+
 
 def _probe_alternate_ports(
     http: httpx.Client, base_url: str
@@ -212,12 +224,14 @@ def _probe_alternate_ports(
     """在同机常见端口上找一个能用的 ComfyUI 实例。
 
     只对本机地址生效——局域网另一台机器的端口我们无从得知。
+    ``host.docker.internal`` 也算本机：它在容器里指向宿主，而 Comfy
+    Desktop 恰恰常跑在宿主机上（这是 Docker 部署最常见的组合）。
     """
     from urllib.parse import urlsplit, urlunsplit
 
     parts = urlsplit(base_url)
     host = parts.hostname or ""
-    if host not in ("127.0.0.1", "localhost", "::1", "0.0.0.0"):
+    if host not in LOCAL_COMFYUI_HOSTS:
         return None
 
     current_port = parts.port
