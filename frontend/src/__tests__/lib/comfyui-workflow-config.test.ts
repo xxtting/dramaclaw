@@ -288,3 +288,32 @@ describe("readComfyUIRouteMeta", () => {
     expect(readComfyUIRouteMeta({ comfyui: {} })).toEqual({});
   });
 });
+
+describe("COMFYUI_WORKFLOW_TEMPLATES media types", () => {
+  it("every template declares the media type it produces", () => {
+    // 媒体类型用于「自动匹配」：图片 / 视频 / 音频的媒体模型各找同类型的路由。
+    for (const template of COMFYUI_WORKFLOW_TEMPLATES) {
+      expect(["image", "video", "audio"]).toContain(template.mediaType);
+    }
+  });
+
+  it("ships the local Qwen Image 2.1 workflow", () => {
+    const qwen = COMFYUI_WORKFLOW_TEMPLATES.find(
+      (item) => item.id === "qwen-image-21-local",
+    );
+    expect(qwen).toBeTruthy();
+    expect(qwen?.mediaType).toBe("image");
+    const workflow = (qwen?.workflows.qwen_image_21_t2i ?? {}) as Record<
+      string,
+      { class_type?: string; inputs?: Record<string, unknown> }
+    >;
+    const classes = Object.values(workflow).map((node) => node.class_type);
+    expect(classes).toContain("UnetLoaderGGUF");
+    expect(classes).toContain("CLIPLoader");
+    expect(classes).toContain("KSampler");
+    expect(classes).toContain("SaveImage");
+    expect(workflow["1"]?.inputs?.unet_name).toBe(
+      "qwen-image-2.1-turbo-Q8_0.gguf",
+    );
+  });
+});

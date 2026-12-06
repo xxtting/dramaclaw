@@ -16,6 +16,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import {
   buildComfyUIWorkflowRoutes,
   readComfyUIModelName,
+  readComfyUIRouteMeta,
   readComfyUIWorkflows,
 } from "@/lib/comfyui-workflow-config";
 import type { ComfyUiWorkflowTemplate } from "@/lib/comfyui-templates";
@@ -66,9 +67,20 @@ export function ComfyUiTemplateCard({
         : {};
     const currentWorkflows = readComfyUIWorkflows(currentSettings);
     const currentModel = readComfyUIModelName(currentSettings);
+    const currentRouteMeta = readComfyUIRouteMeta(currentSettings);
     const model = currentModel || selected.model;
     // 已有的工作流优先，不被模板覆盖
     const workflows = { ...selected.workflows, ...currentWorkflows };
+    // 模板带来的路由模型名与媒体类型；用户改过的路由信息优先保留
+    const templateRouteMeta = Object.fromEntries(
+      Object.keys(selected.workflows).map((id) => [
+        id,
+        {
+          modelName: selected.model,
+          ...(selected.mediaType ? { mediaType: selected.mediaType } : {}),
+        },
+      ]),
+    );
     const nextComfyUI = { ...currentComfyUI };
     delete nextComfyUI.workflow_by_model;
     delete nextComfyUI.workflow;
@@ -81,7 +93,10 @@ export function ComfyUiTemplateCard({
         comfyui: {
           ...nextComfyUI,
           model_name: model,
-          workflow_routes: buildComfyUIWorkflowRoutes(workflows),
+          workflow_routes: buildComfyUIWorkflowRoutes(workflows, {
+            ...templateRouteMeta,
+            ...currentRouteMeta,
+          }),
         },
       },
     });

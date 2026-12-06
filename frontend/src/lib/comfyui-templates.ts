@@ -13,6 +13,7 @@
  * 节点里的文件名。
  */
 import { MINIMAX_H3_SLA_4STEP_WORKFLOW } from "./comfyui-template-sla";
+import { QWEN_IMAGE_21_T2I_WORKFLOW } from "./comfyui-template-qwen-image";
 
 
 function comfyNode(classType: string, inputs: Record<string, unknown>) {
@@ -217,6 +218,8 @@ export interface ComfyUiWorkflowTemplate {
   hint: string;
   /** DramaClaw 侧的模型名（渠道的路由名）。 */
   model: string;
+  /** 产出的媒体类型：image / video / audio；用于媒体模型的自动匹配。 */
+  mediaType?: string;
   /** 工作流 id → API Format 工作流。 */
   workflows: Record<string, Record<string, unknown>>;
 }
@@ -228,10 +231,19 @@ export interface ComfyUiWorkflowTemplate {
  */
 export const COMFYUI_WORKFLOW_TEMPLATES: ComfyUiWorkflowTemplate[] = [
   {
+    id: "qwen-image-21-local",
+    label: "Qwen Image 2.1 本地出图",
+    hint: "本机 ComfyUI 的 Qwen Image 2.1 turbo（GGUF），文生图，1024×1024 约 53 秒。",
+    model: "qwen-image-2.1-local",
+    mediaType: "image",
+    workflows: { qwen_image_21_t2i: QWEN_IMAGE_21_T2I_WORKFLOW },
+  },
+  {
     id: "minimax-h3-standard",
     label: "MiniMax H3 标准",
     hint: "文生视频 / 首帧生视频 / 多参考生视频三套完整工作流。",
     model: "MiniMax-H3-local",
+    mediaType: "video",
     workflows: HYBRID_COMFYUI_WORKFLOWS.workflows,
   },
   {
@@ -239,6 +251,7 @@ export const COMFYUI_WORKFLOW_TEMPLATES: ComfyUiWorkflowTemplate[] = [
     label: "MiniMax H3 4-step SLA",
     hint: "4 步调度 + 稀疏注意力，显存和耗时更低，适合快速出片。",
     model: "MiniMax-H3-local",
+    mediaType: "video",
     workflows: { minimax_h3_4step_sla: MINIMAX_H3_SLA_4STEP_WORKFLOW },
   },
 ];

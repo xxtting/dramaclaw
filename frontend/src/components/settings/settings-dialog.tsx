@@ -3403,31 +3403,44 @@ function MediaModelsBlock({
   }, [comfyWorkflowIds, comfyWorkflowModels]);
 
   const handleAutoMatch = () => {
-    // ComfyUI 的每条工作流路由可以有自己的模型名。把它和媒体模型的 ID
-    // 对上，就能自动接好「已配置渠道 + 上游模型名」——网关按模型名把请求
-    // 分发到对应的工作流，两边名字一致才路由得到。
+    // ComfyUI 的每条工作流路由可以有自己的模型名。把它和媒体模型对上，
+    // 就能自动接好「已配置渠道 + 上游模型名」——网关按模型名把请求分发到
+    // 对应的工作流，两边名字一致才路由得到。
+    //
+    // 两级匹配：
+    //   1. 同名：路由模型名就是媒体模型 ID，最精确；
+    //   2. 同类型：路由标了媒体类型（image/video/audio），按能力兜底，
+    //      同一类型的媒体模型会共用这个上游模型。
     if (excludeComfyUI) return;
-    const routeModels = Object.values(
+    const routeEntries = Object.entries(
       readComfyUIRouteMeta(providerChannels.comfyui?.settings ?? {}),
-    )
-      .map((meta) => meta.modelName)
-      .filter((name): name is string => Boolean(name));
-    const hits = mediaModelRows
-      .filter((row) => !mediaModels[row.model]?.provider)
-      .filter((row) => routeModels.includes(row.model));
+    ).filter(([, meta]) => Boolean(meta.modelName));
+    const hits: { row: (typeof mediaModelRows)[number]; modelName: string }[] = [];
+    for (const row of mediaModelRows) {
+      if (mediaModels[row.model]?.provider) continue;
+      const exact = routeEntries.find(([, meta]) => meta.modelName === row.model);
+      if (exact?.[1].modelName) {
+        hits.push({ row, modelName: exact[1].modelName });
+        continue;
+      }
+      const byType = routeEntries.find(([, meta]) => meta.mediaType === row.kind);
+      if (byType?.[1].modelName) {
+        hits.push({ row, modelName: byType[1].modelName });
+      }
+    }
     if (hits.length === 0) {
       toast.error(t("settings.modelConfig.mediaModels.autoMatchNone"));
       return;
     }
     setLocalMediaModels((current) => {
       const next = { ...current };
-      for (const row of hits) {
-        const entry = next[row.model];
-        next[row.model] = {
+      for (const hit of hits) {
+        const entry = next[hit.row.model];
+        next[hit.row.model] = {
           ...(entry ?? {}),
           provider: "comfyui",
-          upstreamModel: row.model,
-          mediaType: entry?.mediaType ?? row.kind,
+          upstreamModel: hit.modelName,
+          mediaType: entry?.mediaType ?? hit.row.kind,
           enabled: entry?.enabled !== false,
           sortOrder: entry?.sortOrder ?? 100,
           config: entry?.config ?? {},
