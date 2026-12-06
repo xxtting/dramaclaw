@@ -8604,8 +8604,9 @@
         "addChannel": "Add channel",
         "comfySelectOpen": "Show options",
         "comfySelectEmpty": "No options",
-        "comfyModelSelectEmpty": "No models fetched. Opening the dropdown tries to fetch the list from ComfyUI.",
-        "comfyModelSelectHint": "The dropdown lists models from your ComfyUI instance; you can also type a custom name.",
+        "comfyModelSelectEmpty": "No options available; you can type a name.",
+        "comfyModelSelectHint": "The dropdown lists names from templates and configured workflows; this is the DramaClaw-side routing name, not a ComfyUI checkpoint file name. You can also type a custom name.",
+        "comfyModelAutoHint": "If left empty, the first Workflow ID is used as the model name.",
         "comfyWorkflowSelectEmpty": "No workflow ids available; you can type one.",
         "comfyWorkflowSelectHint": "The dropdown lists configured workflows and those provided by built-in templates; you can also type one."
       },

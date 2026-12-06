@@ -5,7 +5,6 @@ import { ChevronDown, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Input } from "@/components/ui/input";
-import { useComfyUiModels } from "@/lib/queries/model-gateway";
 import { cn } from "@/lib/utils";
 
 interface BaseSelectProps {
@@ -121,34 +120,28 @@ function SelectFrame({
 /**
  * ComfyUI 渠道的「模型名称」下拉。
  *
- * 候选来自 ComfyUI 实例的真实模型清单（展开时自动拉一次，与「引用
- * COMFYUI 模型」面板共用同一份缓存），另外保留模板给的默认模型名与
- * 当前值，方便直接输入自定义名称。
+ * 注意语义：这里的模型名是 **DramaClaw 侧的路由名**（后端要求一个渠道
+ * 恰好一个模型名），不是 ComfyUI 实例里的 checkpoint 文件名——后者是
+ * 「引用 COMFYUI 模型」面板的职责（写进工作流 JSON 的 loader 节点）。
+ * 两者混在一起会让用户把 `xxx.safetensors` 当成路由名填进去，
+ * 保存时后端就报 "a ComfyUI channel supports one model name"。
+ *
+ * 候选因此只来自：模板给的默认模型名 + 已配置工作流 id + 当前值。
  */
 export function ComfyUiModelNameSelect({
   value,
   onChange,
-  baseUrl,
   extraNames,
   placeholder,
   disabled,
   className,
 }: BaseSelectProps & {
-  /** ComfyUI 实例地址，用于拉取模型清单。 */
-  baseUrl?: string;
-  /** 额外的候选项（如模板提供的默认模型名）。 */
+  /** 额外的候选项（模板模型名、工作流 id 等）。 */
   extraNames?: readonly string[];
 }) {
   const { t } = useTranslation();
-  const query = useComfyUiModels(baseUrl);
-  const fetched = query.data?.data?.models ?? [];
-
   const items = Array.from(
-    new Set([
-      ...(extraNames ?? []),
-      ...fetched.map((model) => model.id),
-      ...(value.trim() ? [value.trim()] : []),
-    ]),
+    new Set([...(extraNames ?? []), ...(value.trim() ? [value.trim()] : [])]),
   ).filter(Boolean);
 
   return (
@@ -158,17 +151,9 @@ export function ComfyUiModelNameSelect({
       placeholder={placeholder}
       disabled={disabled}
       className={className}
-      loading={query.isFetching}
       items={items}
       emptyLabel={t("settings.modelConfig.featureModels.comfyModelSelectEmpty")}
       manualHint={t("settings.modelConfig.featureModels.comfyModelSelectHint")}
-      onOpenChange={(open) => {
-        // 展开时拉一次本机 ComfyUI 的模型清单；与「引用 COMFYUI 模型」
-        // 面板共用同一份 react-query 缓存，不会重复请求。
-        if (open && !query.data && !query.isFetching && baseUrl?.trim()) {
-          void query.refetch();
-        }
-      }}
     />
   );
 }

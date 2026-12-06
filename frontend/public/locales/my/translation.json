@@ -8604,8 +8604,9 @@
         "addChannel": "Channel ထည့်ရန်",
         "comfySelectOpen": "Tunjukkan pilihan",
         "comfySelectEmpty": "Tiada pilihan",
-        "comfyModelSelectEmpty": "Tiada model diambil. Buka lungsur untuk mengambil senarai daripada ComfyUI.",
-        "comfyModelSelectHint": "Lungsur memaparkan model daripada instance ComfyUI anda; anda juga boleh menaip nama sendiri.",
+        "comfyModelSelectEmpty": "Tiada pilihan; anda boleh menaip nama.",
+        "comfyModelSelectHint": "Lungsur memaparkan nama daripada templat dan workflow yang dikonfigurasi; ini ialah nama penghalaan sisi DramaClaw, bukan nama fail checkpoint ComfyUI. Anda juga boleh menaip nama sendiri.",
+        "comfyModelAutoHint": "Jika dikosongkan, ID Workflow pertama akan digunakan sebagai nama model.",
         "comfyWorkflowSelectEmpty": "Tiada id aliran kerja tersedia; anda boleh menaip.",
         "comfyWorkflowSelectHint": "Lungsur memaparkan aliran kerja yang dikonfigurasi dan yang disediakan oleh templat terbina dalam; anda juga boleh menaip."
       },

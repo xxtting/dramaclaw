@@ -487,6 +487,7 @@ def parse_comfyui_channel_workflows(
         route_ids: list[str] = []
         configured_model = str(comfyui.get("model_name") or "").strip()
         models: set[str] = {configured_model} if configured_model else set()
+        fallback_model = ""
         for route in routes:
             if not isinstance(route, dict):
                 raise ValueError("each ComfyUI workflow route must be an object")
@@ -506,6 +507,11 @@ def parse_comfyui_channel_workflows(
                         "each ComfyUI workflow route accepts at most one model name"
                     )
                 models.add(str(route_models[0]).strip())
+            elif not fallback_model:
+                # 渠道级模型名没填时，用第一个工作流 id 兜底。前端也这么做，
+                # 两边保持一致，避免只升级一端就报
+                # "a ComfyUI channel supports one model name"。
+                fallback_model = route_id
             if not isinstance(workflow, dict) or not workflow:
                 raise ValueError(
                     "each ComfyUI workflow route requires an API Format JSON object"
@@ -518,8 +524,13 @@ def parse_comfyui_channel_workflows(
                     f"ComfyUI workflow {route_id} must use exported API Format"
                 )
             route_ids.append(route_id)
+        if not models and fallback_model:
+            models.add(fallback_model)
         if len(models) != 1:
-            raise ValueError("a ComfyUI channel supports one model name")
+            raise ValueError(
+                "a ComfyUI channel supports one model name; "
+                "set comfyui.model_name to the route name you want to expose"
+            )
         return sorted(models), route_ids
 
     workflows = comfyui.get("workflow_by_model")

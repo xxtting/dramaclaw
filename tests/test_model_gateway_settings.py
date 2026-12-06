@@ -2841,8 +2841,29 @@ def test_comfyui_workflow_routes_create_one_media_model(monkeypatch, tmp_path):
     assert config["referenceAudioMax"] == 3
 
 
-def test_comfyui_workflow_routes_require_one_model_name(monkeypatch, tmp_path):
+def test_comfyui_workflow_routes_fall_back_to_route_id_model_name(
+    monkeypatch, tmp_path
+):
+    """渠道级模型名没填时，用第一个工作流 id 兜底，避免直接 400。"""
     _isolate_settings_db(monkeypatch, tmp_path)
+    monkeypatch.setenv("NEWAPI_PROVISIONER_ENABLED", "true")
+    captured: dict[str, object] = {}
+    monkeypatch.setattr(
+        model_gateway,
+        "get_provisioner_config",
+        lambda: type("Cfg", (), {"admin_base_url": "http://new-api:3000"})(),
+    )
+    monkeypatch.setattr(
+        model_gateway,
+        "ensure_admin_access_token",
+        lambda _cfg: type("Admin", (), {"access_token": "admin-secret"})(),
+    )
+
+    def fake_upsert(_cfg, _admin, payload):
+        captured["payload"] = payload
+        return {"ok": True, "httpStatus": 200, "newApiResponse": {"success": True}}
+
+    monkeypatch.setattr(model_gateway, "upsert_channel", fake_upsert)
     app = FastAPI()
     app.include_router(model_gateway.router)
     client = TestClient(app)
@@ -2861,6 +2882,50 @@ def test_comfyui_workflow_routes_require_one_model_name(monkeypatch, tmp_path):
                                 {
                                     "id": "minimax_h3_t2v",
                                     "match": {},
+                                    "workflow": {
+                                        "6": {
+                                            "class_type": "CLIPTextEncode",
+                                            "inputs": {"text": ""},
+                                        }
+                                    },
+                                }
+                            ]
+                        }
+                    },
+                }
+            ]
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    # 兜底后渠道对外暴露的模型名 = 第一个工作流 id
+    assert captured["payload"]["channel"]["models"] == "minimax_h3_t2v"
+    mappings = get_newapi_media_model_mappings()
+    assert set(mappings) == {"minimax_h3_t2v"}
+
+
+def test_comfyui_workflow_routes_reject_multiple_model_names(monkeypatch, tmp_path):
+    """一个渠道只能有一个模型名：多个不同名字仍然要拒绝。"""
+    _isolate_settings_db(monkeypatch, tmp_path)
+    app = FastAPI()
+    app.include_router(model_gateway.router)
+    client = TestClient(app)
+
+    response = client.post(
+        "/model-gateway/custom/newapi/provider-channels",
+        json={
+            "channels": [
+                {
+                    "provider": "comfyui",
+                    "type": 63,
+                    "baseUrl": "http://127.0.0.1:8188",
+                    "settings": {
+                        "comfyui": {
+                            "model_name": "MiniMax-H3",
+                            "workflow_routes": [
+                                {
+                                    "id": "minimax_h3_t2v",
+                                    "match": {"models": ["MiniMax-H3-i2v"]},
                                     "workflow": {
                                         "6": {
                                             "class_type": "CLIPTextEncode",

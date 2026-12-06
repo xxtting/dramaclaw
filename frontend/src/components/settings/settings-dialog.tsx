@@ -138,6 +138,7 @@ import { insertModelIntoWorkflow } from "@/lib/comfyui-workflow-model";
 import {
   buildComfyUIWorkflowRoutes,
   readComfyUIModelName,
+  resolveComfyUIModelName,
   readComfyUIWorkflows,
 } from "@/lib/comfyui-workflow-config";
 import {
@@ -4992,19 +4993,29 @@ function normalizeProviderChannelSettings(
     !Array.isArray(settings.comfyui)
       ? (settings.comfyui as Record<string, unknown>)
       : {};
-  if (Array.isArray(comfyui.workflow_routes)) return settings;
   const workflows = readComfyUIWorkflows(settings);
   const workflowIds = Object.keys(workflows);
+  const model = readComfyUIModelName(settings);
+  // 渠道级模型名为空时，用第一个工作流 id 兜底。后端要求一个 ComfyUI
+  // 渠道恰好一个模型名，留空会直接被 400 拦下（"a ComfyUI channel
+  // supports one model name"）。后端也做同样的兜底，两边保持一致。
+  const fallbackModel = resolveComfyUIModelName(settings);
+  if (Array.isArray(comfyui.workflow_routes)) {
+    if (model || !fallbackModel) return settings;
+    return {
+      ...settings,
+      comfyui: { ...comfyui, model_name: fallbackModel },
+    };
+  }
   const isLegacyH3Group =
     workflowIds.length > 1 &&
     workflowIds.every((id) => /^minimax[_-]h3(?:[_-]|$)/i.test(id));
   if (workflowIds.length !== 1 && !isLegacyH3Group) return settings;
-  const model = readComfyUIModelName(settings);
-  if (!model) return settings;
+  if (!fallbackModel) return settings;
   const normalized = { ...comfyui };
   delete normalized.workflow_by_model;
   delete normalized.workflow;
-  normalized.model_name = model;
+  normalized.model_name = fallbackModel;
   normalized.workflow_routes = buildComfyUIWorkflowRoutes(workflows);
   return { ...settings, comfyui: normalized };
 }
@@ -5156,13 +5167,15 @@ function ComfyUIWorkflowsEditor({
         <ComfyUiModelNameSelect
           value={model}
           onChange={(next) => writeConfig(next, workflows)}
-          baseUrl={baseUrl}
-          extraNames={templateModelNames}
+          extraNames={[...templateModelNames, ...workflowIdCandidates]}
           placeholder={t(
             "settings.modelConfig.featureModels.comfyModelPlaceholder",
           )}
           className="mt-1"
         />
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          {t("settings.modelConfig.featureModels.comfyModelAutoHint")}
+        </p>
       </div>
       <div className="mt-3 space-y-3">
         {Object.entries(workflows).map(([workflowId, workflow]) => {

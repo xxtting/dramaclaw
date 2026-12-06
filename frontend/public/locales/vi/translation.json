@@ -8217,8 +8217,9 @@
         "addChannel": "Thêm kênh",
         "comfySelectOpen": "Hiện tùy chọn",
         "comfySelectEmpty": "Không có tùy chọn",
-        "comfyModelSelectEmpty": "Chưa lấy được mô hình. Mở danh sách thử lấy từ ComfyUI.",
-        "comfyModelSelectHint": "Danh sách hiển thị mô hình từ phiên bản ComfyUI của bạn; bạn cũng có thể nhập tên tùy chỉnh.",
+        "comfyModelSelectEmpty": "Không có tùy chọn; bạn có thể nhập tên.",
+        "comfyModelSelectHint": "Danh sách hiển thị tên từ mẫu và workflow đã cấu hình; đây là tên định tuyến phía DramaClaw, không phải tên file checkpoint của ComfyUI. Bạn cũng có thể nhập tên tùy chỉnh.",
+        "comfyModelAutoHint": "Nếu để trống, ID Workflow đầu tiên sẽ được dùng làm tên model.",
         "comfyWorkflowSelectEmpty": "Không có id luồng công việc nào; bạn có thể nhập.",
         "comfyWorkflowSelectHint": "Danh sách hiển thị luồng đã cấu hình và các luồng từ mẫu tích hợp; bạn cũng có thể nhập."
       },

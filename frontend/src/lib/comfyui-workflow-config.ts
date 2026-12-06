@@ -86,3 +86,23 @@ export function buildComfyUIWorkflowRoutes(
     workflow,
   }));
 }
+
+/**
+ * 取出渠道实际要用的模型名（DramaClaw 侧的路由名）。
+ *
+ * 后端要求一个 ComfyUI 渠道恰好一个模型名——渠道级 `model_name` 与各路由
+ * `match.models` 的并集。留空会直接被 400 拦下
+ * （"a ComfyUI channel supports one model name"）。
+ *
+ * 模型名没填时用第一个工作流 id 兜底：模型名是路由名，用工作流 id 最自然。
+ * 后端 `parse_comfyui_channel_workflows` 也做同样的兜底，两边保持一致，
+ * 避免只升级一端就保存失败。
+ */
+export function resolveComfyUIModelName(
+  settings: Record<string, unknown>,
+): string {
+  const model = readComfyUIModelName(settings);
+  if (model) return model;
+  const workflows = readComfyUIWorkflows(settings);
+  return Object.keys(workflows).find((id) => id.trim()) ?? "";
+}

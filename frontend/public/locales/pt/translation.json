@@ -8728,8 +8728,9 @@
         "addChannel": "Adicionar canal",
         "comfySelectOpen": "Mostrar opções",
         "comfySelectEmpty": "Sem opções",
-        "comfyModelSelectEmpty": "Nenhum modelo obtido. Abrir a lista tenta obter a lista do ComfyUI.",
-        "comfyModelSelectHint": "A lista mostra os modelos da sua instância ComfyUI; também pode escrever um nome personalizado.",
+        "comfyModelSelectEmpty": "Nenhuma opção; pode escrever um nome.",
+        "comfyModelSelectHint": "A lista mostra nomes de modelos e fluxos configurados; este é o nome de roteamento do lado DramaClaw, não um nome de ficheiro checkpoint do ComfyUI. Também pode escrever um nome personalizado.",
+        "comfyModelAutoHint": "Se ficar vazio, o primeiro ID de Workflow é usado como nome do modelo.",
         "comfyWorkflowSelectEmpty": "Nenhum id de fluxo disponível; pode escrever um.",
         "comfyWorkflowSelectHint": "A lista mostra os fluxos configurados e os dos modelos internos; também pode escrever um."
       },

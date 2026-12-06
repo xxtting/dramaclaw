@@ -6,6 +6,7 @@ import {
   buildComfyUIWorkflowRoutes,
   readComfyUIModelName,
   readComfyUIWorkflows,
+  resolveComfyUIModelName,
 } from "@/lib/comfyui-workflow-config";
 import {
   COMFYUI_WORKFLOW_TEMPLATES,
@@ -198,5 +199,44 @@ describe("COMFYUI_WORKFLOW_TEMPLATES", () => {
       (item) => item.id === "minimax-h3-sla-4step",
     );
     expect(Object.keys(sla?.workflows ?? {})).toEqual(["minimax_h3_4step_sla"]);
+  });
+});
+
+describe("resolveComfyUIModelName", () => {
+  const workflow = { "6": { class_type: "CLIPTextEncode", inputs: { text: "" } } };
+
+  it("keeps the configured channel model name", () => {
+    const settings = {
+      comfyui: {
+        model_name: "MiniMax-H3",
+        workflow_routes: [{ id: "minimax_h3_t2v", match: {}, workflow }],
+      },
+    };
+    expect(resolveComfyUIModelName(settings)).toBe("MiniMax-H3");
+  });
+
+  it("falls back to the first workflow id when the model name is missing", () => {
+    // 后端要求一个 ComfyUI 渠道恰好一个模型名，留空会被 400 拦下，
+    // 所以前后端都用第一个工作流 id 兜底。
+    const settings = {
+      comfyui: {
+        workflow_routes: [{ id: "minimax_h3_t2v", match: {}, workflow }],
+      },
+    };
+    expect(resolveComfyUIModelName(settings)).toBe("minimax_h3_t2v");
+  });
+
+  it("falls back to the first workflow id for the legacy workflow_by_model shape", () => {
+    const settings = {
+      comfyui: {
+        workflow_by_model: { minimax_h3_i2v: workflow },
+      },
+    };
+    expect(resolveComfyUIModelName(settings)).toBe("minimax_h3_i2v");
+  });
+
+  it("returns an empty string when there is nothing to fall back to", () => {
+    expect(resolveComfyUIModelName({})).toBe("");
+    expect(resolveComfyUIModelName({ comfyui: {} })).toBe("");
   });
 });
