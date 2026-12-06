@@ -8477,6 +8477,7 @@
         "fetchAgain": "ပြန်ဆွယ်ရန်",
         "emptyFailed": "မော်ဒယ်စာရင်းကို မဆွယ်နိုင်ပါ; အမည်ကို ကိုယ်တိုင်ရိုက်နိုင်သည်.",
         "source": {
+          "comfyui": "ရင်းမြစ်: ComfyUI instance",
           "both": "ရင်းမြစ်: NewAPI channel + တိုက်ရိုက် upstream",
           "newapi": "ရင်းမြစ်: NewAPI channel",
           "upstream": "ရင်းမြစ်: တိုက်ရိုက် upstream",
@@ -8622,8 +8623,8 @@
         "addChannel": "Channel ထည့်ရန်",
         "comfySelectOpen": "Tunjukkan pilihan",
         "comfySelectEmpty": "Tiada pilihan",
-        "comfyModelSelectEmpty": "Tiada pilihan; anda boleh menaip nama.",
-        "comfyModelSelectHint": "Lungsur memaparkan nama daripada templat dan workflow yang dikonfigurasi; ini ialah nama penghalaan sisi DramaClaw, bukan nama fail checkpoint ComfyUI. Anda juga boleh menaip nama sendiri.",
+        "comfyModelSelectEmpty": "Tiada model diambil; anda boleh menaip nama.",
+        "comfyModelSelectHint": "Lungsur memaparkan model daripada instance ComfyUI tempatan (diambil secara automatik semasa dibuka); anda juga boleh menaip nama. Nama ini digunakan sebagai model yang didedahkan oleh saluran dan sebagai kunci routing workflow.",
         "comfyModelAutoHint": "Jika dikosongkan, ID Workflow pertama akan digunakan sebagai nama model.",
         "comfyWorkflowSelectEmpty": "Tiada id aliran kerja tersedia; anda boleh menaip.",
         "comfyWorkflowSelectHint": "Lungsur memaparkan aliran kerja yang dikonfigurasi dan yang disediakan oleh templat terbina dalam; anda juga boleh menaip."

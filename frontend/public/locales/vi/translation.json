@@ -8090,6 +8090,7 @@
         "fetchAgain": "Tải lại",
         "emptyFailed": "Không lấy được danh sách model; bạn có thể nhập tên.",
         "source": {
+          "comfyui": "Nguồn: phiên bản ComfyUI",
           "both": "Nguồn: kênh NewAPI + upstream trực tiếp",
           "newapi": "Nguồn: kênh NewAPI",
           "upstream": "Nguồn: upstream trực tiếp",
@@ -8235,8 +8236,8 @@
         "addChannel": "Thêm kênh",
         "comfySelectOpen": "Hiện tùy chọn",
         "comfySelectEmpty": "Không có tùy chọn",
-        "comfyModelSelectEmpty": "Không có tùy chọn; bạn có thể nhập tên.",
-        "comfyModelSelectHint": "Danh sách hiển thị tên từ mẫu và workflow đã cấu hình; đây là tên định tuyến phía DramaClaw, không phải tên file checkpoint của ComfyUI. Bạn cũng có thể nhập tên tùy chỉnh.",
+        "comfyModelSelectEmpty": "Chưa lấy được mô hình; bạn có thể nhập tên.",
+        "comfyModelSelectHint": "Danh sách hiển thị mô hình từ phiên bản ComfyUI cục bộ của bạn (tải khi mở); bạn cũng có thể nhập tên. Tên này vừa là mô hình mà kênh phơi bày vừa là khóa định tuyến workflow.",
         "comfyModelAutoHint": "Nếu để trống, ID Workflow đầu tiên sẽ được dùng làm tên model.",
         "comfyWorkflowSelectEmpty": "Không có id luồng công việc nào; bạn có thể nhập.",
         "comfyWorkflowSelectHint": "Danh sách hiển thị luồng đã cấu hình và các luồng từ mẫu tích hợp; bạn cũng có thể nhập."

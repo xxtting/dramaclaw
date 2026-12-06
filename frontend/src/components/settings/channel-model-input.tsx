@@ -8,10 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   mergeModelSources,
+  type ModelSource,
   type UpstreamModelsOutcome,
 } from "@/lib/channel-model-sources";
 import {
   useChannelModels,
+  useComfyUiModels,
   useUpstreamModels,
   type ChannelModelsInput,
 } from "@/lib/queries/model-gateway";
@@ -23,6 +25,13 @@ interface ChannelModelInputProps extends ChannelModelsInput {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  /**
+   * ComfyUI 渠道的实例地址。
+   *
+   * ComfyUI 的模型在它自己的 models/ 目录里，既不在 NewAPI 渠道里、也不在
+   * 上游的 /v1/models 里，只能从实例拉。provider=comfyui 时用这个地址。
+   */
+  comfyBaseUrl?: string;
 }
 
 /**
@@ -33,10 +42,18 @@ interface ChannelModelInputProps extends ChannelModelsInput {
  *     已经同步进 NewAPI；
  *   - 直连上游（`/v1/models`）：用已保存的渠道凭证直接请求上游，不要求先
  *     同步 NewAPI 渠道，并且失败原因可诊断。
+ *
+ * ComfyUI 走第三路：从 ComfyUI 实例拉它自己 models/ 目录里的清单。
  */
-function useModelSources(input: ChannelModelsInput) {
+function useModelSources(
+  input: ChannelModelsInput & { comfyBaseUrl?: string },
+) {
+  const isComfy = input.provider === "comfyui";
   const channelQuery = useChannelModels(input);
   const upstreamQuery = useUpstreamModels(input);
+  const comfyQuery = useComfyUiModels(
+    isComfy ? (input.comfyBaseUrl ?? "") : undefined,
+  );
 
   const channelModels = channelQuery.data?.data.models ?? [];
   const upstreamOutcome: UpstreamModelsOutcome | undefined = upstreamQuery.data
@@ -54,15 +71,49 @@ function useModelSources(input: ChannelModelsInput) {
     channelQuery.isError,
   );
 
-  const canFetch = Boolean(input.provider && input.newApiBaseUrl && input.provider !== "comfyui");
-  const isFetching = channelQuery.isFetching || upstreamQuery.isFetching;
-  const hasFetched = channelQuery.data !== undefined || upstreamQuery.data !== undefined;
+  const comfyModels = isComfy
+    ? (comfyQuery.data?.data.models ?? []).map((model) => model.id)
+    : [];
+
+  const canFetch = isComfy
+    ? Boolean(input.comfyBaseUrl?.trim())
+    : Boolean(
+        input.provider &&
+          input.newApiBaseUrl &&
+          input.provider !== "comfyui",
+      );
+  const isFetching =
+    channelQuery.isFetching ||
+    upstreamQuery.isFetching ||
+    comfyQuery.isFetching;
+  const hasFetched =
+    channelQuery.data !== undefined ||
+    upstreamQuery.data !== undefined ||
+    comfyQuery.data !== undefined;
 
   const fetchAll = () => {
     if (!canFetch) return;
+    if (isComfy) {
+      void comfyQuery.refetch();
+      return;
+    }
     void channelQuery.refetch();
     void upstreamQuery.refetch();
   };
+
+  if (isComfy) {
+    return {
+      models: comfyModels,
+      source: (comfyModels.length > 0 ? "comfyui" : "none") as ModelSource,
+      errorCode: comfyQuery.isError
+        ? (comfyQuery.error?.message ? "network_error" : undefined)
+        : undefined,
+      canFetch,
+      isFetching,
+      hasFetched,
+      fetchAll,
+    };
+  }
 
   return {
     models: merged.models,
@@ -82,6 +133,7 @@ export function ChannelModelInput(props: ChannelModelInputProps) {
       provider: props.provider,
       newApiBaseUrl: props.newApiBaseUrl,
       database: props.database,
+      comfyBaseUrl: props.comfyBaseUrl,
     });
 
   return (

@@ -2558,6 +2558,34 @@ function FeatureModelsBlock({
         .sort(),
     [comfyOnly, excludeComfyUI, providerChannels],
   );
+  // 后端已保存的渠道要同步进 store。渠道可能在「供应商渠道」弹窗里配好后
+  // 直接存到后端，而 store 只在用户手动添加渠道时更新——主页面这份 store
+  // 里就没有它，功能模型与媒体模型区的渠道下拉会是空的，上游模型名也没
+  // 法拉取。密钥后端不返回，留空即可：保存时空密钥会保留后端的原值。
+  useEffect(() => {
+    if (savedProviderChannels.length === 0) return;
+    const current = useSettingsStore.getState().featureModelConfig.providerChannels;
+    const missing = savedProviderChannels.filter(
+      (channel) => !current[channel.provider],
+    );
+    if (missing.length === 0) return;
+    const next = { ...current };
+    for (const channel of missing) {
+      next[channel.provider] = {
+        provider: channel.provider as FeatureModelProvider,
+        upstreamKey: "",
+        baseUrl: channel.baseUrl ?? "",
+        priority: channel.priority ?? 0,
+        settings: channel.settings ?? {},
+      };
+    }
+    useSettingsStore.setState((state) => ({
+      featureModelConfig: {
+        ...state.featureModelConfig,
+        providerChannels: next,
+      },
+    }));
+  }, [savedProviderChannels]);
   const textFeatureGroups = useMemo(
     () =>
       splitFeatureModelGroups(
@@ -3255,6 +3283,8 @@ function MediaModelsBlock({
   const providerChannels = useSettingsStore(
     (s) => s.featureModelConfig.providerChannels,
   );
+  // ComfyUI 渠道的实例地址：媒体模型走 ComfyUI 时要从这里拉模型清单
+  const comfyChannelBaseUrl = providerChannels.comfyui?.baseUrl ?? "";
   const setMediaModels = useSettingsStore((s) => s.setMediaModels);
   const saveProviderChannels = useSaveProviderChannels();
   const saveMediaModels = useSaveMediaModels();
@@ -3622,6 +3652,7 @@ function MediaModelsBlock({
                   provider={value}
                   newApiBaseUrl={newApiBaseUrl}
                   database={database}
+                  comfyBaseUrl={comfyChannelBaseUrl}
                   value={entry?.upstreamModel ?? ""}
                   onChange={(model) =>
                     setLocalMediaModels((prev) => ({
@@ -5167,6 +5198,7 @@ function ComfyUIWorkflowsEditor({
         <ComfyUiModelNameSelect
           value={model}
           onChange={(next) => writeConfig(next, workflows)}
+          baseUrl={baseUrl}
           extraNames={[...templateModelNames, ...workflowIdCandidates]}
           placeholder={t(
             "settings.modelConfig.featureModels.comfyModelPlaceholder",

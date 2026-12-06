@@ -5,6 +5,7 @@ import { ChevronDown, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Input } from "@/components/ui/input";
+import { useComfyUiModels } from "@/lib/queries/model-gateway";
 import { cn } from "@/lib/utils";
 
 interface BaseSelectProps {
@@ -120,28 +121,38 @@ function SelectFrame({
 /**
  * ComfyUI 渠道的「模型名称」下拉。
  *
- * 注意语义：这里的模型名是 **DramaClaw 侧的路由名**（后端要求一个渠道
- * 恰好一个模型名），不是 ComfyUI 实例里的 checkpoint 文件名——后者是
- * 「引用 COMFYUI 模型」面板的职责（写进工作流 JSON 的 loader 节点）。
- * 两者混在一起会让用户把 `xxx.safetensors` 当成路由名填进去，
- * 保存时后端就报 "a ComfyUI channel supports one model name"。
+ * 这个名字是 DramaClaw / 虾驿侧用来路由的标识：它会被写进 NewAPI 渠道的
+ * 模型列表，也会被写进每条 workflow route 的 `match.models`，网关据此把
+ * 请求分发到对应的工作流。
  *
- * 候选因此只来自：模板给的默认模型名 + 已配置工作流 id + 当前值。
+ * 候选来自 ComfyUI 实例的真实模型清单（展开时拉一次），外加模板给的默认名、
+ * 已配置的工作流 id 与当前值。ComfyUI 的模型在它自己的 models/ 目录里，
+ * 不拉就看不到，只能手打文件名——这正是要避免的。
  */
 export function ComfyUiModelNameSelect({
   value,
   onChange,
+  baseUrl,
   extraNames,
   placeholder,
   disabled,
   className,
 }: BaseSelectProps & {
+  /** ComfyUI 实例地址，用于拉取模型清单。 */
+  baseUrl?: string;
   /** 额外的候选项（模板模型名、工作流 id 等）。 */
   extraNames?: readonly string[];
 }) {
   const { t } = useTranslation();
+  const query = useComfyUiModels(baseUrl);
+  const fetched = query.data?.data.models ?? [];
+
   const items = Array.from(
-    new Set([...(extraNames ?? []), ...(value.trim() ? [value.trim()] : [])]),
+    new Set([
+      ...(extraNames ?? []),
+      ...fetched.map((model) => model.id),
+      ...(value.trim() ? [value.trim()] : []),
+    ]),
   ).filter(Boolean);
 
   return (
@@ -151,9 +162,17 @@ export function ComfyUiModelNameSelect({
       placeholder={placeholder}
       disabled={disabled}
       className={className}
+      loading={query.isFetching}
       items={items}
       emptyLabel={t("settings.modelConfig.featureModels.comfyModelSelectEmpty")}
       manualHint={t("settings.modelConfig.featureModels.comfyModelSelectHint")}
+      onOpenChange={(open) => {
+        // 展开时拉一次本机 ComfyUI 的模型清单；与「引用 COMFYUI 模型」
+        // 面板共用同一份 react-query 缓存，不会重复请求。
+        if (open && !query.data && !query.isFetching && baseUrl?.trim()) {
+          void query.refetch();
+        }
+      }}
     />
   );
 }

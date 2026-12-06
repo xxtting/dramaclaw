@@ -23,7 +23,7 @@ export interface UpstreamModelsOutcome {
 }
 
 /** 模型名来源。 */
-export type ModelSource = "both" | "newapi" | "upstream" | "none";
+export type ModelSource = "both" | "newapi" | "upstream" | "comfyui" | "none";
 
 export interface MergedModelSources {
   /** 合并去重后的候选模型名。 */

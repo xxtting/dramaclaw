@@ -8477,6 +8477,7 @@
         "fetchAgain": "Refresh",
         "emptyFailed": "Could not load the model list; you can still type a name.",
         "source": {
+          "comfyui": "Source: ComfyUI instance",
           "both": "Source: NewAPI channel + direct upstream",
           "newapi": "Source: NewAPI channel",
           "upstream": "Source: direct upstream",
@@ -8622,8 +8623,8 @@
         "addChannel": "Add channel",
         "comfySelectOpen": "Show options",
         "comfySelectEmpty": "No options",
-        "comfyModelSelectEmpty": "No options available; you can type a name.",
-        "comfyModelSelectHint": "The dropdown lists names from templates and configured workflows; this is the DramaClaw-side routing name, not a ComfyUI checkpoint file name. You can also type a custom name.",
+        "comfyModelSelectEmpty": "No models fetched; you can type a name.",
+        "comfyModelSelectHint": "The dropdown lists models from your local ComfyUI instance (fetched when opened); you can also type a name. The name is used both as the channel's exposed model and as the workflow routing key.",
         "comfyModelAutoHint": "If left empty, the first Workflow ID is used as the model name.",
         "comfyWorkflowSelectEmpty": "No workflow ids available; you can type one.",
         "comfyWorkflowSelectHint": "The dropdown lists configured workflows and those provided by built-in templates; you can also type one."

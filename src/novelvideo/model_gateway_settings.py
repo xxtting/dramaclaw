@@ -461,7 +461,22 @@ def _decode_embedding_model_config(value: str | None) -> dict[str, Any]:
 
 def get_newapi_provider_channels() -> list[dict[str, Any]]:
     settings = get_model_gateway_settings()
-    return _decode_provider_channels(settings.get("custom_newapi_provider_channels"))
+    channels = _decode_provider_channels(
+        settings.get("custom_newapi_provider_channels")
+    )
+    # 读取时也补齐路由的 match.models：老配置存的时候路由是空的，
+    # 网关据此匹配不到工作流。补齐后前端拿到的就是可路由的配置。
+    return [
+        {
+            **channel,
+            "settings": _normalize_comfyui_route_matches(
+                channel.get("settings") or {}
+            ),
+        }
+        if channel.get("provider") == "comfyui"
+        else channel
+        for channel in channels
+    ]
 
 
 def get_newapi_provider_channel(provider: str) -> dict[str, Any] | None:
@@ -558,6 +573,45 @@ def parse_comfyui_channel_workflows(
     )
 
 
+def _normalize_comfyui_route_matches(settings: dict[str, Any]) -> dict[str, Any]:
+    """把渠道的模型名写进每条工作流路由的 ``match.models``。
+
+    虾驿网关靠路由的 ``match.models`` 判断请求该走哪一份工作流。前端生成的
+    路由 ``match`` 是空的，网关就匹配不到任何工作流，请求会直接落空。
+    这里统一补上渠道模型名，让「模型名 → 工作流」的路由真正生效。
+
+    已经显式写过 ``match.models`` 的路由不动——那是用户自己指定的。
+    """
+    comfyui = settings.get("comfyui")
+    if not isinstance(comfyui, dict):
+        return settings
+    model_name = str(comfyui.get("model_name") or "").strip()
+    routes = comfyui.get("workflow_routes")
+    if not model_name or not isinstance(routes, list):
+        return settings
+    normalized_routes: list[Any] = []
+    changed = False
+    for route in routes:
+        if not isinstance(route, dict):
+            normalized_routes.append(route)
+            continue
+        match = route.get("match")
+        match = dict(match) if isinstance(match, dict) else {}
+        models = match.get("models")
+        if isinstance(models, list) and models:
+            normalized_routes.append(route)
+            continue
+        match["models"] = [model_name]
+        normalized_routes.append({**route, "match": match})
+        changed = True
+    if not changed:
+        return settings
+    return {
+        **settings,
+        "comfyui": {**comfyui, "workflow_routes": normalized_routes},
+    }
+
+
 def save_newapi_provider_channels(
     channels: list[dict[str, Any]],
     *,
@@ -598,6 +652,8 @@ def save_newapi_provider_channels(
         if provider == "comfyui":
             if not base_url:
                 raise ValueError("baseUrl is required for provider comfyui")
+            # 路由的 match.models 留空时网关匹配不到工作流，这里补齐。
+            channel_settings = _normalize_comfyui_route_matches(channel_settings)
             parse_comfyui_channel_workflows(channel_settings)
         if not upstream_key and provider != "comfyui":
             raise ValueError(f"upstreamKey is required for provider {provider}")

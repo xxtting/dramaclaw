@@ -2818,7 +2818,16 @@ def test_comfyui_workflow_routes_create_one_media_model(monkeypatch, tmp_path):
     assert response.status_code == 200, response.text
     channel = captured["payload"]["channel"]
     assert channel["models"] == "MiniMax-H3-local"
-    assert json.loads(channel["settings"])["comfyui"]["workflow_routes"] == routes
+    stored_routes = json.loads(channel["settings"])["comfyui"]["workflow_routes"]
+    # 路由的 match.models 必须带上渠道模型名：虾驿网关据此把请求分发到
+    # 对应的工作流，match 为空的话网关匹配不到任何工作流。
+    assert [route["id"] for route in stored_routes] == [
+        route["id"] for route in routes
+    ]
+    assert all(
+        route["match"]["models"] == ["MiniMax-H3-local"]
+        for route in stored_routes
+    )
     mappings = get_newapi_media_model_mappings()
     assert set(mappings) == {"MiniMax-H3-local"}
     config = mappings["MiniMax-H3-local"]["config"]
@@ -4545,3 +4554,65 @@ def test_bundled_catalog_offers_the_default_blockout_model():
     blockout = get_official_media_model_catalog("blockout")
     assert [entry["id"] for entry in blockout] == ["DC-previz-blockout-LLM"]
     assert blockout[0]["apiModel"] == "DC-previz-blockout-LLM"
+
+
+def test_comfyui_route_matches_keep_explicit_model_names(monkeypatch, tmp_path):
+    """用户自己指定了 match.models 的路由不被渠道模型名覆盖。"""
+    workflow = {"6": {"class_type": "CLIPTextEncode", "inputs": {"text": ""}}}
+    settings = {
+        "comfyui": {
+            "model_name": "MiniMax-H3-local",
+            "workflow_routes": [
+                {
+                    "id": "route-explicit",
+                    "match": {"models": ["other-model"]},
+                    "workflow": workflow,
+                },
+                {"id": "route-empty", "match": {}, "workflow": workflow},
+            ],
+        }
+    }
+    normalized = gateway_settings._normalize_comfyui_route_matches(settings)
+    routes = normalized["comfyui"]["workflow_routes"]
+    # 显式写过的原样保留，没写的补上渠道模型名
+    assert routes[0]["match"]["models"] == ["other-model"]
+    assert routes[1]["match"]["models"] == ["MiniMax-H3-local"]
+
+
+def test_comfyui_channels_are_normalized_on_read(monkeypatch, tmp_path):
+    """老配置里的路由 match 是空的，读取时也要补齐模型名。
+
+    否则用户不用重新保存配置，虾驿网关依然匹配不到工作流。
+    """
+    _isolate_settings_db(monkeypatch, tmp_path)
+    workflow = {"6": {"class_type": "CLIPTextEncode", "inputs": {"text": ""}}}
+    save_newapi_provider_channels(
+        [
+            {
+                "provider": "comfyui",
+                "type": 63,
+                "upstreamKey": "",
+                "baseUrl": "http://127.0.0.1:8188",
+                "settings": {
+                    "comfyui": {
+                        "model_name": "MiniMax-H3-local",
+                        "workflow_routes": [
+                            {"id": "legacy", "match": {}, "workflow": workflow}
+                        ],
+                    }
+                },
+            }
+        ]
+    )
+    # 模拟老数据：直接改库里的原始值，绕过保存时的归一化
+    raw = gateway_settings.get_model_gateway_settings()
+    channels = json.loads(raw["custom_newapi_provider_channels"])
+    channels[0]["settings"]["comfyui"]["workflow_routes"][0]["match"] = {}
+    gateway_settings._write_many(
+        {"custom_newapi_provider_channels": json.dumps(channels, ensure_ascii=False)}
+    )
+
+    channel = gateway_settings.get_newapi_provider_channel("comfyui")
+    assert channel is not None
+    routes = channel["settings"]["comfyui"]["workflow_routes"]
+    assert routes[0]["match"]["models"] == ["MiniMax-H3-local"]

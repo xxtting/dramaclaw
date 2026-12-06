@@ -8477,6 +8477,7 @@
         "fetchAgain": "重新拉取",
         "emptyFailed": "未能获取模型列表，可继续手动填写。",
         "source": {
+          "comfyui": "来源：ComfyUI 实例",
           "both": "来源：NewAPI 渠道 + 上游直连",
           "newapi": "来源：NewAPI 渠道",
           "upstream": "来源：上游直连",
@@ -8622,8 +8623,8 @@
         "addChannel": "添加频道",
         "comfySelectOpen": "展开选项",
         "comfySelectEmpty": "没有可选项",
-        "comfyModelSelectEmpty": "没有可选项，可直接输入名称。",
-        "comfyModelSelectHint": "下拉里是模板与已配置工作流提供的名称；这是 DramaClaw 侧的路由名，不是 ComfyUI 的 checkpoint 文件名。也可以直接输入自定义名称。",
+        "comfyModelSelectEmpty": "没有拉取到模型，可直接输入名称。",
+        "comfyModelSelectHint": "下拉里是本机 ComfyUI 的模型清单（展开时自动拉取），也可以直接输入。这个名字同时作为该渠道对外暴露的模型名与工作流路由依据。",
         "comfyModelAutoHint": "留空将自动使用第一个 Workflow ID 作为模型名称。",
         "comfyWorkflowSelectEmpty": "没有可选的工作流 id，可以直接输入。",
         "comfyWorkflowSelectHint": "下拉里是已配置的工作流与内置模板提供的工作流；也可以直接输入。"
