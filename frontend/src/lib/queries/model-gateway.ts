@@ -302,6 +302,21 @@ export interface ComfyUiModelsResult {
   source: string;
 }
 
+/** 直连上游拉到的模型清单。 */
+export interface UpstreamModelsResult {
+  provider: string;
+  models: string[];
+  baseUrl: string;
+}
+
+/** 直连上游拉取的结果；失败时带可诊断的错误码，不抛异常。 */
+export interface UpstreamModelsResponse {
+  ok: boolean;
+  data?: UpstreamModelsResult;
+  /** 失败原因码：timeout / unauthorized / not_found / network_error … */
+  error?: string;
+}
+
 export interface SaveMediaModelsInput {
   newApiBaseUrl: string;
   database?: NewApiDatabaseConfigInput;
@@ -749,6 +764,59 @@ export function useChannelModels(input: ChannelModelsInput) {
           retry: 0,
         })
         .json<OkResponse<ChannelModelsResult>>(),
+    enabled: false,
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+/**
+ * 直连上游拉模型清单（OpenAI 兼容协议）。
+ *
+ * 与 `useChannelModels` 走 NewAPI 的 `fetch_models` 不同，这条路用已保存的
+ * 渠道凭证直接请求上游的 `/v1/models`：
+ *   - 不要求渠道先同步进 NewAPI（首次配置供应商时那一步还没做）；
+ *   - 失败原因可诊断（timeout / unauthorized / not_found …）。
+ *
+ * 两条路的候选在 ChannelModelInput 里合并去重。
+ */
+export function useUpstreamModels(input: ChannelModelsInput) {
+  return useQuery({
+    queryKey: [
+      ...CHANNEL_MODELS_QUERY_KEY,
+      "upstream",
+      input.newApiBaseUrl.trim().replace(/\/v1\/?$/, ""),
+      input.provider,
+    ],
+    queryFn: async ({ signal }) => {
+      // 不抛异常：失败原因码要带回界面，才能区分「渠道没配地址」「key 不对」
+      // 和「上游不支持 /models」。
+      const response = await api.post(
+        "api/v1/model-gateway/custom/newapi/provider-channel/upstream-models",
+        {
+          json: { provider: input.provider },
+          signal,
+          timeout: 30_000,
+          retry: 0,
+          throwHttpErrors: false,
+        },
+      );
+      const body = (await response.json()) as {
+        ok?: boolean;
+        detail?: string;
+        data?: UpstreamModelsResult;
+      };
+      if (!response.ok || body?.ok === false) {
+        return {
+          ok: false,
+          error:
+            typeof body?.detail === "string" && body.detail
+              ? body.detail
+              : "network_error",
+        } satisfies UpstreamModelsResponse;
+      }
+      return { ok: true, data: body.data } satisfies UpstreamModelsResponse;
+    },
     enabled: false,
     retry: false,
     staleTime: Infinity,

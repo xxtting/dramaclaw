@@ -76,6 +76,7 @@ from novelvideo.newapi_provisioner import (
     list_channel_types,
     mask_token,
     NewApiSetupCredentials,
+    PROVIDER_PRESETS,
     ServiceControlEgressDenied,
     require_provisioner_enabled,
     upsert_channel,
@@ -328,6 +329,17 @@ class ProviderChannelModelsBody(BaseModel):
     database: NewApiDatabaseBody | None = None
     provider: str
     type: int | None = None
+
+
+class ProviderChannelUpstreamModelsBody(BaseModel):
+    """直连上游拉模型清单的请求体。
+
+    刻意不接收 API Key：密钥只从服务端已保存的渠道配置里取，不经过浏览器。
+    """
+
+    new_api_base_url: str | None = Field(default=None, alias="newApiBaseUrl")
+    database: NewApiDatabaseBody | None = None
+    provider: str
 
 
 class MediaModelConfigBody(BaseModel):
@@ -1358,6 +1370,78 @@ async def get_custom_newapi_provider_channel_models(
         raise HTTPException(
             status_code=502, detail="NewAPI provider model discovery failed"
         ) from None
+    return {"ok": True, "data": data}
+
+
+def _resolve_upstream_endpoint(
+    provider: str, saved_channel: dict[str, Any]
+) -> tuple[str, str]:
+    """定出直连上游用的地址与密钥。
+
+    地址优先用渠道配置里的覆盖值，其次用供应商预设；密钥只从已保存的渠道里取。
+    """
+    base_url = str(saved_channel.get("baseUrl") or "").strip()
+    if not base_url:
+        preset = PROVIDER_PRESETS.get(provider) or {}
+        base_url = str(preset.get("base_url") or "").strip()
+    api_key = str(saved_channel.get("upstreamKey") or "").strip()
+    return base_url, api_key
+
+
+@router.post("/custom/newapi/provider-channel/upstream-models")
+async def get_provider_channel_upstream_models(
+    body: ProviderChannelUpstreamModelsBody,
+) -> dict[str, Any]:
+    """直连上游拉模型清单（OpenAI 兼容协议）。
+
+    与 :func:`get_custom_newapi_provider_channel_models` 的区别：
+
+    * 那条路走 NewAPI 的 ``/api/channel/fetch_models/{id}``，覆盖各渠道类型的
+      专用协议（kling / vidu 这类），但**要求渠道已经同步进 NewAPI**；
+    * 这条路直接用已保存的渠道凭证请求上游的 ``/v1/models``，**不需要先同步
+      NewAPI 渠道**，并且能给出 timeout / unauthorized / not_found 这类可诊断
+      的失败原因。
+
+    前端把两路结果合并，NewAPI 拉不到时至少还有直连这一条路。
+    """
+    try:
+        require_ce_gateway_management()
+    except PermissionError as exc:
+        raise _permission_error(exc) from None
+    provider = body.provider.strip().lower()
+    if not provider:
+        raise HTTPException(status_code=400, detail="provider is required")
+    if provider == "comfyui":
+        # ComfyUI 的模型清单在它自己的 models/ 目录里，走专门端点。
+        raise HTTPException(
+            status_code=400, detail="comfyui models are not fetched upstream"
+        )
+
+    def discover() -> dict[str, Any]:
+        saved_channel = get_newapi_provider_channel(provider) or {}
+        base_url, api_key = _resolve_upstream_endpoint(provider, saved_channel)
+        if not base_url:
+            raise ModelDiscoveryError(
+                "base_url_required",
+                "no upstream address is configured for this provider",
+            )
+        result = fetch_models(base_url, api_key)
+        return {
+            "provider": provider,
+            "models": [model.id for model in result.models if model.id],
+            "baseUrl": result.base_url,
+        }
+
+    try:
+        data = await asyncio.to_thread(discover)
+    except ModelDiscoveryError as exc:
+        # code 已经脱敏，可安全回给前端区分失败原因。
+        raise HTTPException(status_code=400, detail=exc.code) from None
+    except httpx.TimeoutException:
+        raise HTTPException(status_code=504, detail="timeout") from None
+    except Exception:
+        # 上游异常文本里可能带请求头与密钥，统一脱敏。
+        raise HTTPException(status_code=502, detail="network_error") from None
     return {"ok": True, "data": data}
 
 

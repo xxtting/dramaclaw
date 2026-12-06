@@ -8598,6 +8598,24 @@
         "manualHint": "Escreva para procurar ou introduza manualmente o nome de um modelo.",
         "empty": "Não existem modelos correspondentes. Pode introduzir um nome manualmente.",
         "fetchFailed": "Não foi possível obter os modelos. Sincronize o canal e verifique o suporte da lista de modelos a montante ou introduza um nome manualmente.",
+        "fetchAgain": "Atualizar",
+        "emptyFailed": "Não foi possível obter a lista de modelos; pode escrever um nome.",
+        "source": {
+          "both": "Origem: canal NewAPI + upstream direto",
+          "newapi": "Origem: canal NewAPI",
+          "upstream": "Origem: upstream direto",
+          "none": "Ainda não foi obtida nenhuma lista de modelos"
+          },
+        "errors": {
+          "timeout": "Tempo esgotado; verifique o endereço do canal e a rede",
+          "unauthorized": "O upstream rejeitou a API key",
+          "not_found": "O upstream não tem /v1/models; escreva o nome manualmente",
+          "network_error": "Não foi possível contactar o upstream; verifique o endereço",
+          "base_url_required": "Este fornecedor ainda não tem endereço de canal configurado",
+          "gateway_error": "O upstream devolveu um erro",
+          "invalid_response": "O upstream devolveu um formato inesperado",
+          "gateway_failed": "Não foi possível obter modelos do canal NewAPI"
+          },
         "syncFirst": "Sincronize a chave do canal e o URL base antes de obter os modelos."
       },
       "featureModels": {

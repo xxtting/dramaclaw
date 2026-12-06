@@ -8087,6 +8087,24 @@
         "manualHint": "Nhập để tìm kiếm hoặc nhập tên model thủ công.",
         "empty": "Không có model phù hợp. Bạn vẫn có thể nhập tên thủ công.",
         "fetchFailed": "Không thể lấy danh sách model. Hãy đồng bộ kênh và kiểm tra hỗ trợ của nhà cung cấp, hoặc nhập tên thủ công.",
+        "fetchAgain": "Tải lại",
+        "emptyFailed": "Không lấy được danh sách model; bạn có thể nhập tên.",
+        "source": {
+          "both": "Nguồn: kênh NewAPI + upstream trực tiếp",
+          "newapi": "Nguồn: kênh NewAPI",
+          "upstream": "Nguồn: upstream trực tiếp",
+          "none": "Chưa tải danh sách model"
+          },
+        "errors": {
+          "timeout": "Hết thời gian; kiểm tra địa chỉ kênh và mạng",
+          "unauthorized": "Upstream từ chối API key",
+          "not_found": "Upstream không có /v1/models; hãy nhập tên thủ công",
+          "network_error": "Không kết nối được upstream; kiểm tra địa chỉ kênh",
+          "base_url_required": "Nhà cung cấp này chưa có địa chỉ kênh",
+          "gateway_error": "Upstream trả về lỗi",
+          "invalid_response": "Upstream trả về dữ liệu không đúng định dạng",
+          "gateway_failed": "Không lấy được model từ kênh NewAPI"
+          },
         "syncFirst": "Đồng bộ key và Base URL của kênh trước khi lấy danh sách model."
       },
       "featureModels": {

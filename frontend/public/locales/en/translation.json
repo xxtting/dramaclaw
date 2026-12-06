@@ -8474,6 +8474,24 @@
         "manualHint": "Type to search or enter a model name manually.",
         "empty": "No matching models. You can enter a name manually.",
         "fetchFailed": "Could not fetch models. Sync the channel and check upstream model-list support, or enter a name manually.",
+        "fetchAgain": "Refresh",
+        "emptyFailed": "Could not load the model list; you can still type a name.",
+        "source": {
+          "both": "Source: NewAPI channel + direct upstream",
+          "newapi": "Source: NewAPI channel",
+          "upstream": "Source: direct upstream",
+          "none": "No model list loaded yet"
+          },
+        "errors": {
+          "timeout": "Timed out; check the channel address and network",
+          "unauthorized": "The upstream rejected the API key",
+          "not_found": "The upstream has no /v1/models endpoint; type the name manually",
+          "network_error": "Cannot reach the upstream; check the channel address",
+          "base_url_required": "This provider has no channel address configured yet",
+          "gateway_error": "The upstream returned an error",
+          "invalid_response": "The upstream returned an unexpected payload",
+          "gateway_failed": "Could not load models from the NewAPI channel"
+          },
         "syncFirst": "Sync the channel key and Base URL before fetching models."
       },
       "featureModels": {

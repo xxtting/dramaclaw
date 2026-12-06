@@ -8474,6 +8474,24 @@
         "manualHint": "검색어를 입력하거나 모델 이름을 직접 입력하세요.",
         "empty": "일치하는 모델이 없습니다. 이름을 직접 입력할 수 있습니다.",
         "fetchFailed": "모델을 가져올 수 없습니다. 채널을 동기화하고 제공업체가 모델 목록 조회를 지원하는지 확인하거나 모델 이름을 직접 입력해 주세요.",
+        "fetchAgain": "다시 가져오기",
+        "emptyFailed": "모델 목록을 가져오지 못했습니다. 직접 입력할 수 있습니다.",
+        "source": {
+          "both": "출처: NewAPI 채널 + 업스트림 직접 연결",
+          "newapi": "출처: NewAPI 채널",
+          "upstream": "출처: 업스트림 직접 연결",
+          "none": "아직 모델 목록을 가져오지 않았습니다"
+          },
+        "errors": {
+          "timeout": "시간 초과. 채널 주소와 네트워크를 확인하세요",
+          "unauthorized": "업스트림이 API 키를 거부했습니다",
+          "not_found": "업스트림에 /v1/models가 없습니다. 이름을 직접 입력하세요",
+          "network_error": "업스트림에 연결할 수 없습니다. 채널 주소를 확인하세요",
+          "base_url_required": "이 공급자의 채널 주소가 아직 설정되지 않았습니다",
+          "gateway_error": "업스트림이 오류를 반환했습니다",
+          "invalid_response": "업스트림 응답 형식이 올바르지 않습니다",
+          "gateway_failed": "NewAPI 채널에서 모델을 가져오지 못했습니다"
+          },
         "syncFirst": "모델을 가져오기 전에 채널 키와 기본 URL을 동기화해 주세요."
       },
       "featureModels": {

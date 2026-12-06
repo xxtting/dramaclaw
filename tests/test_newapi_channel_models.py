@@ -312,3 +312,106 @@ async def test_discovery_offloads_management_work_and_passes_request_config(
             {"sql_dsn": "local", "sqlite_path": "/tmp/db", "admin_username": "owner"},
         )
     ]
+
+
+UPSTREAM_ENDPOINT = "/model-gateway/custom/newapi/provider-channel/upstream-models"
+
+
+@respx.mock
+def test_upstream_models_work_without_a_synced_newapi_channel(discovery_client):
+    """渠道还没同步进 NewAPI 时，直连上游照样能拉到模型清单。
+
+    这正是「图片 / 视频 / 音频生成模型」首次配置时的场景：CE 本地保存了
+    渠道，但 NewAPI 里还没有 DC-<provider>，走 NewAPI 的 fetch_models 会
+    直接 404。
+    """
+    upstream = respx.get("https://api.openai.com/v1/models").respond(
+        200, json={"data": [{"id": "gpt-image-1"}, {"id": "sora-2"}]}
+    )
+    response = discovery_client.post(UPSTREAM_ENDPOINT, json={"provider": "openai"})
+    assert response.status_code == 200
+    assert response.json() == {
+        "ok": True,
+        "data": {
+            "provider": "openai",
+            "models": ["gpt-image-1", "sora-2"],
+            "baseUrl": "https://api.openai.com/v1",
+        },
+    }
+    assert upstream.call_count == 1
+
+
+@respx.mock
+def test_upstream_models_prefer_saved_channel_base_url(discovery_client, monkeypatch):
+    monkeypatch.setattr(
+        model_gateway,
+        "get_newapi_provider_channel",
+        lambda provider: {
+            "baseUrl": "https://gateway.internal/v1",
+            "upstreamKey": SECRET,
+        },
+    )
+    upstream = respx.get("https://gateway.internal/v1/models").respond(
+        200, json={"data": ["veo-3", "imagen-4"]}
+    )
+    response = discovery_client.post(UPSTREAM_ENDPOINT, json={"provider": "openai"})
+    assert response.status_code == 200
+    assert response.json()["data"]["models"] == ["veo-3", "imagen-4"]
+    assert upstream.call_count == 1
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    "status,code",
+    [
+        (401, "unauthorized"),
+        (404, "not_found"),
+        (500, "gateway_error"),
+    ],
+)
+def test_upstream_failures_report_a_diagnosable_code(
+    discovery_client, status, code
+):
+    respx.get("https://api.openai.com/v1/models").respond(status, json={"error": SECRET})
+    response = discovery_client.post(UPSTREAM_ENDPOINT, json={"provider": "openai"})
+    assert response.status_code == 400
+    assert response.json() == {"detail": code}
+    assert SECRET not in response.text
+
+
+@respx.mock
+def test_upstream_failure_never_leaks_the_saved_key(discovery_client, monkeypatch):
+    monkeypatch.setattr(
+        model_gateway,
+        "get_newapi_provider_channel",
+        lambda provider: {
+            "baseUrl": "https://api.openai.com",
+            "upstreamKey": SECRET,
+        },
+    )
+    respx.get("https://api.openai.com/v1/models").respond(401, json={"error": SECRET})
+    response = discovery_client.post(UPSTREAM_ENDPOINT, json={"provider": "openai"})
+    assert response.status_code == 400
+    assert SECRET not in response.text
+
+
+@respx.mock
+def test_upstream_models_require_a_known_address(discovery_client):
+    """没有预设地址、也没保存渠道时，要给出明确原因而不是空列表。"""
+    response = discovery_client.post(UPSTREAM_ENDPOINT, json={"provider": "custom"})
+    assert response.status_code == 400
+    assert response.json() == {"detail": "base_url_required"}
+
+
+@respx.mock
+def test_upstream_models_reject_comfyui(discovery_client):
+    """ComfyUI 的模型在它自己的目录里，走专门端点。"""
+    response = discovery_client.post(UPSTREAM_ENDPOINT, json={"provider": "comfyui"})
+    assert response.status_code == 400
+    assert "comfyui" in response.json()["detail"]
+
+
+@respx.mock
+def test_upstream_models_require_a_provider(discovery_client):
+    response = discovery_client.post(UPSTREAM_ENDPOINT, json={"provider": " "})
+    assert response.status_code == 400

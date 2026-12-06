@@ -56,6 +56,7 @@ const nodeTests = [
   "src/__tests__/features/piko-mini-game-design-contract.test.ts",
   "src/__tests__/features/piko-mini-game-library-contract.test.ts",
   "src/__tests__/i18n/locales-json.test.ts",
+  "src/__tests__/lib/channel-model-sources.test.ts",
   "src/__tests__/lib/upload-timeout-contract.test.ts",
   "src/__tests__/routes/audio-indextts2-contract.test.ts",
   "src/__tests__/routes/beats-main-ui-contract.test.ts",
