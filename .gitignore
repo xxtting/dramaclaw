@@ -120,3 +120,6 @@ docs/superpowers/
 
 # 预演台模型库本地副本（正式走 CDN，见 previz/domain/modelLibrary.ts）。
 /frontend/public/previz/models/
+
+# Local dev runtime data (default NOVELVIDEO_DATA_ROOT for start-dev.cmd)
+.local-data/
