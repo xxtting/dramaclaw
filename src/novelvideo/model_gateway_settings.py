@@ -541,10 +541,10 @@ def parse_comfyui_channel_workflows(
             route_ids.append(route_id)
         if not models and fallback_model:
             models.add(fallback_model)
-        if len(models) != 1:
+        if not models:
             raise ValueError(
-                "a ComfyUI channel supports one model name; "
-                "set comfyui.model_name to the route name you want to expose"
+                "a ComfyUI channel requires at least one model name; "
+                "set comfyui.model_name or a per-workflow model name"
             )
         return sorted(models), route_ids
 

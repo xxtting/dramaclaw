@@ -2913,9 +2913,99 @@ def test_comfyui_workflow_routes_fall_back_to_route_id_model_name(
     assert set(mappings) == {"minimax_h3_t2v"}
 
 
-def test_comfyui_workflow_routes_reject_multiple_model_names(monkeypatch, tmp_path):
-    """一个渠道只能有一个模型名：多个不同名字仍然要拒绝。"""
+def test_comfyui_workflow_routes_accept_multiple_model_names(monkeypatch, tmp_path):
+    """一个 ComfyUI 渠道可以暴露多个模型名：每条工作流路由一个。
+
+    图片 / 视频 / 音频等媒体模型要共用同一个 ComfyUI 渠道时，各自的模型名
+    放在路由的 match.models 里，NewAPI 侧就会把这些名字都映射到该渠道，
+    网关按名字分发到对应的工作流。
+    """
     _isolate_settings_db(monkeypatch, tmp_path)
+    monkeypatch.setenv("NEWAPI_PROVISIONER_ENABLED", "true")
+    captured: dict[str, object] = {}
+    monkeypatch.setattr(
+        model_gateway,
+        "get_provisioner_config",
+        lambda: type("Cfg", (), {"admin_base_url": "http://new-api:3000"})(),
+    )
+    monkeypatch.setattr(
+        model_gateway,
+        "ensure_admin_access_token",
+        lambda _cfg: type("Admin", (), {"access_token": "admin-secret"})(),
+    )
+
+    def fake_upsert(_cfg, _admin, payload):
+        captured["payload"] = payload
+        return {"ok": True, "httpStatus": 200, "newApiResponse": {"success": True}}
+
+    monkeypatch.setattr(model_gateway, "upsert_channel", fake_upsert)
+    app = FastAPI()
+    app.include_router(model_gateway.router)
+    client = TestClient(app)
+    workflow = {"6": {"class_type": "CLIPTextEncode", "inputs": {"text": ""}}}
+    response = client.post(
+        "/model-gateway/custom/newapi/provider-channels",
+        json={
+            "channels": [
+                {
+                    "provider": "comfyui",
+                    "type": 63,
+                    "baseUrl": "http://127.0.0.1:8188",
+                    "settings": {
+                        "comfyui": {
+                            "model_name": "MiniMax-H3-local",
+                            "workflow_routes": [
+                                {
+                                    "id": "route-image",
+                                    "match": {"models": ["LingShan-G2"]},
+                                    "workflow": workflow,
+                                },
+                                {
+                                    "id": "route-video",
+                                    "match": {},
+                                    "workflow": workflow,
+                                },
+                            ],
+                        }
+                    },
+                }
+            ]
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    # 渠道级模型名 + 路由自己的模型名，都暴露给 NewAPI
+    models = captured["payload"]["channel"]["models"].split(",")
+    assert set(models) == {"MiniMax-H3-local", "LingShan-G2"}
+    # match 为空的路由由渠道级模型名兜底
+    stored = json.loads(captured["payload"]["channel"]["settings"])["comfyui"][
+        "workflow_routes"
+    ]
+    assert stored[0]["match"]["models"] == ["LingShan-G2"]
+    assert stored[1]["match"]["models"] == ["MiniMax-H3-local"]
+
+
+def test_comfyui_workflow_routes_without_model_name_fall_back(monkeypatch, tmp_path):
+    """模型名与路由都没写时，回退到工作流 id——不会有"完全没模型名"的状态。"""
+    _isolate_settings_db(monkeypatch, tmp_path)
+    monkeypatch.setenv("NEWAPI_PROVISIONER_ENABLED", "true")
+    captured: dict[str, object] = {}
+    monkeypatch.setattr(
+        model_gateway,
+        "get_provisioner_config",
+        lambda: type("Cfg", (), {"admin_base_url": "http://new-api:3000"})(),
+    )
+    monkeypatch.setattr(
+        model_gateway,
+        "ensure_admin_access_token",
+        lambda _cfg: type("Admin", (), {"access_token": "admin-secret"})(),
+    )
+
+    def fake_upsert(_cfg, _admin, payload):
+        captured["payload"] = payload
+        return {"ok": True, "httpStatus": 200, "newApiResponse": {"success": True}}
+
+    monkeypatch.setattr(model_gateway, "upsert_channel", fake_upsert)
     app = FastAPI()
     app.include_router(model_gateway.router)
     client = TestClient(app)
@@ -2930,11 +3020,10 @@ def test_comfyui_workflow_routes_reject_multiple_model_names(monkeypatch, tmp_pa
                     "baseUrl": "http://127.0.0.1:8188",
                     "settings": {
                         "comfyui": {
-                            "model_name": "MiniMax-H3",
                             "workflow_routes": [
                                 {
                                     "id": "minimax_h3_t2v",
-                                    "match": {"models": ["MiniMax-H3-i2v"]},
+                                    "match": {},
                                     "workflow": {
                                         "6": {
                                             "class_type": "CLIPTextEncode",
@@ -2950,8 +3039,8 @@ def test_comfyui_workflow_routes_reject_multiple_model_names(monkeypatch, tmp_pa
         },
     )
 
-    assert response.status_code == 400
-    assert "one model name" in response.json()["detail"]
+    assert response.status_code == 200, response.text
+    assert captured["payload"]["channel"]["models"] == "minimax_h3_t2v"
 
 
 def test_clear_comfyui_removes_channel_and_media_models(monkeypatch, tmp_path):

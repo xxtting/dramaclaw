@@ -23,6 +23,7 @@ import {
   Pencil,
   Plug,
   Plus,
+  Wand2,
   RotateCw,
   Trash2,
 } from "lucide-react";
@@ -138,8 +139,10 @@ import { insertModelIntoWorkflow } from "@/lib/comfyui-workflow-model";
 import {
   buildComfyUIWorkflowRoutes,
   readComfyUIModelName,
+  readComfyUIRouteMeta,
   resolveComfyUIModelName,
   readComfyUIWorkflows,
+  type ComfyUiRouteMeta,
 } from "@/lib/comfyui-workflow-config";
 import {
   buildChannelTypeMap,
@@ -3399,6 +3402,44 @@ function MediaModelsBlock({
     });
   }, [comfyWorkflowIds, comfyWorkflowModels]);
 
+  const handleAutoMatch = () => {
+    // ComfyUI 的每条工作流路由可以有自己的模型名。把它和媒体模型的 ID
+    // 对上，就能自动接好「已配置渠道 + 上游模型名」——网关按模型名把请求
+    // 分发到对应的工作流，两边名字一致才路由得到。
+    if (excludeComfyUI) return;
+    const routeModels = Object.values(
+      readComfyUIRouteMeta(providerChannels.comfyui?.settings ?? {}),
+    )
+      .map((meta) => meta.modelName)
+      .filter((name): name is string => Boolean(name));
+    const hits = mediaModelRows
+      .filter((row) => !mediaModels[row.model]?.provider)
+      .filter((row) => routeModels.includes(row.model));
+    if (hits.length === 0) {
+      toast.error(t("settings.modelConfig.mediaModels.autoMatchNone"));
+      return;
+    }
+    setLocalMediaModels((current) => {
+      const next = { ...current };
+      for (const row of hits) {
+        const entry = next[row.model];
+        next[row.model] = {
+          ...(entry ?? {}),
+          provider: "comfyui",
+          upstreamModel: row.model,
+          mediaType: entry?.mediaType ?? row.kind,
+          enabled: entry?.enabled !== false,
+          sortOrder: entry?.sortOrder ?? 100,
+          config: entry?.config ?? {},
+        };
+      }
+      return next;
+    });
+    toast.success(
+      t("settings.modelConfig.mediaModels.autoMatchDone", { count: hits.length }),
+    );
+  };
+
   const handleSave = async () => {
     setSaveError("");
     const next: typeof localSavedMediaModels = {};
@@ -3561,15 +3602,27 @@ function MediaModelsBlock({
             {t("settings.modelConfig.mediaModels.description")}
           </p>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setCreatingModel(true)}
-        >
-          <Plus className="size-3.5" />
-          {t("settings.modelConfig.mediaModels.addModel")}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={handleAutoMatch}
+            title={t("settings.modelConfig.mediaModels.autoMatchHint")}
+          >
+            <Wand2 className="size-3.5" />
+            {t("settings.modelConfig.mediaModels.autoMatch")}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setCreatingModel(true)}
+          >
+            <Plus className="size-3.5" />
+            {t("settings.modelConfig.mediaModels.addModel")}
+          </Button>
+        </div>
       </div>
 
       <div
@@ -5044,7 +5097,10 @@ function normalizeProviderChannelSettings(
   delete normalized.workflow_by_model;
   delete normalized.workflow;
   normalized.model_name = fallbackModel;
-  normalized.workflow_routes = buildComfyUIWorkflowRoutes(workflows);
+  normalized.workflow_routes = buildComfyUIWorkflowRoutes(
+    workflows,
+    readComfyUIRouteMeta(settings),
+  );
   return { ...settings, comfyui: normalized };
 }
 
@@ -5064,6 +5120,7 @@ function ComfyUIWorkflowsEditor({
   const { t } = useTranslation();
   const workflows = readComfyUIWorkflows(settings);
   const model = readComfyUIModelName(settings);
+  const routeMeta = readComfyUIRouteMeta(settings);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [expandedWorkflows, setExpandedWorkflows] = useState<Set<string>>(
     () => new Set(),
@@ -5087,10 +5144,17 @@ function ComfyUIWorkflowsEditor({
     () => Array.from(new Set([...Object.keys(workflows), ...templateWorkflowIds])),
     [workflows, templateWorkflowIds],
   );
+  // 路由级模型名可以取媒体模型的 ID：网关按模型名分发工作流，
+  // 媒体模型行填同一个名字就能对上。
+  const mediaModelIdNames = useMemo(
+    () => MEDIA_MODEL_ROWS.map((row) => row.model),
+    [],
+  );
 
   const writeConfig = (
     nextModel: string,
     nextWorkflows: Record<string, Record<string, unknown>>,
+    nextRouteMeta: Record<string, ComfyUiRouteMeta> = routeMeta,
   ) => {
     const existingComfyUI =
       settings.comfyui &&
@@ -5102,7 +5166,10 @@ function ComfyUIWorkflowsEditor({
     delete nextComfyUI.workflow_by_model;
     delete nextComfyUI.workflow;
     nextComfyUI.model_name = nextModel;
-    nextComfyUI.workflow_routes = buildComfyUIWorkflowRoutes(nextWorkflows);
+    nextComfyUI.workflow_routes = buildComfyUIWorkflowRoutes(
+      nextWorkflows,
+      nextRouteMeta,
+    );
     onChange({
       ...settings,
       comfyui: nextComfyUI,
@@ -5241,6 +5308,37 @@ function ComfyUIWorkflowsEditor({
                 >
                   <Trash2 className="size-4" />
                 </Button>
+              </div>
+              <div className="mt-2">
+                <Label className="text-xs text-muted-foreground">
+                  {t("settings.modelConfig.featureModels.comfyRouteModelName")}
+                </Label>
+                <ComfyUiModelNameSelect
+                  value={routeMeta[workflowId]?.modelName ?? ""}
+                  onChange={(next) => {
+                    const nextMeta: Record<string, ComfyUiRouteMeta> = {
+                      ...routeMeta,
+                      [workflowId]: {
+                        ...routeMeta[workflowId],
+                        modelName: next,
+                      },
+                    };
+                    writeConfig(model, workflows, nextMeta);
+                  }}
+                  baseUrl={baseUrl}
+                  extraNames={[
+                    ...templateModelNames,
+                    ...mediaModelIdNames,
+                    ...workflowIdCandidates,
+                  ]}
+                  placeholder={t(
+                    "settings.modelConfig.featureModels.comfyRouteModelPlaceholder",
+                  )}
+                  className="mt-1"
+                />
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {t("settings.modelConfig.featureModels.comfyRouteModelHint")}
+                </p>
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">
                 <Label className="text-xs text-muted-foreground">

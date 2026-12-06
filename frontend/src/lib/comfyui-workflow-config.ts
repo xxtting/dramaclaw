@@ -76,15 +76,61 @@ export function readComfyUIModelName(settings: Record<string, unknown>): string 
   return "";
 }
 
+/** 一条 ComfyUI 工作流路由的额外信息。 */
+export interface ComfyUiRouteMeta {
+  /** 该路由对外暴露的模型名；网关按它把请求分发到这份工作流。 */
+  modelName?: string;
+  /** 媒体类型：image / video / audio / blockout。 */
+  mediaType?: string;
+}
+
+/** 读出各条路由的额外信息，键是工作流 id。 */
+export function readComfyUIRouteMeta(
+  settings: Record<string, unknown>,
+): Record<string, ComfyUiRouteMeta> {
+  const comfyui = settings.comfyui;
+  if (!comfyui || typeof comfyui !== "object" || Array.isArray(comfyui))
+    return {};
+  const routes = (comfyui as Record<string, unknown>).workflow_routes;
+  if (!Array.isArray(routes)) return {};
+  const meta: Record<string, ComfyUiRouteMeta> = {};
+  for (const route of routes) {
+    if (!route || typeof route !== "object" || Array.isArray(route)) continue;
+    const item = route as Record<string, unknown>;
+    const id = typeof item.id === "string" ? item.id.trim() : "";
+    if (!id) continue;
+    const match =
+      item.match && typeof item.match === "object" && !Array.isArray(item.match)
+        ? (item.match as Record<string, unknown>)
+        : {};
+    const models = Array.isArray(match.models) ? match.models : [];
+    const modelName =
+      typeof models[0] === "string" && models[0].trim() ? models[0].trim() : "";
+    const mediaType =
+      typeof item.mediaType === "string" && item.mediaType.trim()
+        ? item.mediaType.trim()
+        : "";
+    meta[id] = {
+      ...(modelName ? { modelName } : {}),
+      ...(mediaType ? { mediaType } : {}),
+    };
+  }
+  return meta;
+}
+
 /** 把「工作流 id → 工作流」映射转成 workflow_routes 形态。 */
 export function buildComfyUIWorkflowRoutes(
   workflows: Record<string, Record<string, unknown>>,
+  routeMeta?: Record<string, ComfyUiRouteMeta>,
 ): Record<string, unknown>[] {
-  return Object.entries(workflows).map(([id, workflow]) => ({
-    id,
-    match: {},
-    workflow,
-  }));
+  return Object.entries(workflows).map(([id, workflow]) => {
+    const meta = routeMeta?.[id] ?? {};
+    const match: Record<string, unknown> = {};
+    if (meta.modelName) match.models = [meta.modelName];
+    const route: Record<string, unknown> = { id, match, workflow };
+    if (meta.mediaType) route.mediaType = meta.mediaType;
+    return route;
+  });
 }
 
 /**

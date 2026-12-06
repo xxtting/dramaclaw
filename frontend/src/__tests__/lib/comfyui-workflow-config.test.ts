@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildComfyUIWorkflowRoutes,
   readComfyUIModelName,
+  readComfyUIRouteMeta,
   readComfyUIWorkflows,
   resolveComfyUIModelName,
 } from "@/lib/comfyui-workflow-config";
@@ -238,5 +239,52 @@ describe("resolveComfyUIModelName", () => {
   it("returns an empty string when there is nothing to fall back to", () => {
     expect(resolveComfyUIModelName({})).toBe("");
     expect(resolveComfyUIModelName({ comfyui: {} })).toBe("");
+  });
+});
+
+describe("buildComfyUIWorkflowRoutes with route meta", () => {
+  it("writes the route model name into match.models", () => {
+    // 路由级模型名是网关分发的依据：媒体模型行填同一个名字才路由得到。
+    const routes = buildComfyUIWorkflowRoutes(
+      { a: { "1": {} }, b: { "1": {} } },
+      { a: { modelName: "LingShan-G2" }, b: {} },
+    );
+    expect(routes[0].match).toEqual({ models: ["LingShan-G2"] });
+    expect(routes[1].match).toEqual({});
+  });
+
+  it("keeps the media type on the route", () => {
+    const routes = buildComfyUIWorkflowRoutes(
+      { a: { "1": {} } },
+      { a: { modelName: "qwen-image-2.1", mediaType: "image" } },
+    );
+    expect(routes[0].mediaType).toBe("image");
+  });
+});
+
+describe("readComfyUIRouteMeta", () => {
+  it("reads model names and media types back from routes", () => {
+    const settings = {
+      comfyui: {
+        workflow_routes: [
+          {
+            id: "a",
+            match: { models: ["LingShan-G2"] },
+            mediaType: "image",
+            workflow: {},
+          },
+          { id: "b", match: {}, workflow: {} },
+        ],
+      },
+    };
+    expect(readComfyUIRouteMeta(settings)).toEqual({
+      a: { modelName: "LingShan-G2", mediaType: "image" },
+      b: {},
+    });
+  });
+
+  it("returns an empty map without workflow routes", () => {
+    expect(readComfyUIRouteMeta({})).toEqual({});
+    expect(readComfyUIRouteMeta({ comfyui: {} })).toEqual({});
   });
 });
