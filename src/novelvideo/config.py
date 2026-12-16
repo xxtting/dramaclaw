@@ -266,6 +266,16 @@ def _newapi_text_openai_provider(
     return _LifecycleManagedOpenAIProvider()
 
 
+class NewAPIUpstreamBusinessError(RuntimeError):
+    """OpenAI 兼容网关以 HTTP 200 返回了上游业务错误（choices 为空）。
+
+    部分上游（如 MiniMax）把额度/限流错误塞进响应体的 ``base_resp``，
+    HTTP 状态仍是 200。NewAPI 会原样透传甚至按 prompt tokens 扣费，
+    pydantic-ai 随后只能报 ``ChatCompletion.choices`` 校验失败，
+    用户完全看不出是渠道额度问题。
+    """
+
+
 def _newapi_text_openai_model(
     model_name: str,
     *,
@@ -283,6 +293,28 @@ def _newapi_text_openai_model(
     context_budget = TextContextBudget.from_env()
 
     class _AutoClosingOpenAIChatModel(OpenAIChatModel):
+        def _validate_completion(self, response):
+            """Turn silent upstream business errors into an actionable error.
+
+            MiniMax (and other OpenAI-compatible upstreams) answer quota/limit
+            failures with HTTP 200, ``choices: null`` and a ``base_resp``
+            payload. The OpenAI SDK keeps that payload in ``model_extra``, but
+            PydanticAI would otherwise fail on ``choices`` validation only.
+            """
+            if not getattr(response, "choices", None):
+                extra = getattr(response, "model_extra", None) or {}
+                base_resp = extra.get("base_resp") if isinstance(extra, dict) else None
+                if isinstance(base_resp, dict):
+                    status_code = base_resp.get("status_code")
+                    status_msg = str(base_resp.get("status_msg") or "").strip()
+                    if status_code or status_msg:
+                        detail = (status_msg or "空 choices 响应").rstrip("。.")
+                        raise NewAPIUpstreamBusinessError(
+                            f"上游模型服务返回业务错误（status_code={status_code}）："
+                            f"{detail}。请检查该渠道的套餐额度/密钥，或更换模型网关后重试。"
+                        )
+            return super()._validate_completion(response)
+
         async def _checked_settings(self, messages, settings, parameters):
             if context_budget is None:
                 return settings

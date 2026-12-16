@@ -643,3 +643,64 @@ def test_ai_identity_detector_forces_structured_reasoning_off(monkeypatch):
     global_video_optimizer._create_identity_detector_agent()
 
     assert agent_kwargs["model_settings"] == {"openai_reasoning_effort": "none"}
+
+
+def test_upstream_business_error_surfaces_readable_message(monkeypatch):
+    """HTTP 200 + choices=null + base_resp must not degrade into a pydantic error."""
+    import asyncio
+
+    import httpx
+    import pytest
+    from pydantic_ai import Agent
+
+    import novelvideo.config as config
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-quota-test",
+                "object": "chat.completion",
+                "created": 1,
+                "model": "MiniMax-M3",
+                "choices": None,
+                "base_resp": {
+                    "status_code": 2056,
+                    "status_msg": "已达到 Token Plan 用量上限：请升级 Token Plan 套餐或购买积分补充用量。",
+                },
+                "usage": {
+                    "prompt_tokens": 1,
+                    "completion_tokens": 0,
+                    "total_tokens": 1,
+                },
+            },
+        )
+
+    monkeypatch.setattr(
+        config,
+        "_newapi_text_http_client_factory",
+        lambda *, timeout_seconds: lambda: httpx.AsyncClient(
+            transport=httpx.MockTransport(handler),
+            timeout=timeout_seconds,
+        ),
+    )
+    model = config._newapi_text_openai_model(
+        "DC-identity-cast-planner-LLM",
+        api_key="key",
+        base_url="https://example.test/v1",
+        timeout_seconds=12.0,
+        profile=None,
+    )
+    agent = Agent(
+        model,
+        model_settings=config.get_newapi_structured_output_model_settings(),
+    )
+
+    with pytest.raises(config.NewAPIUpstreamBusinessError) as exc_info:
+        asyncio.run(agent.run("列出本集出场角色"))
+
+    message = str(exc_info.value)
+    assert "2056" in message
+    assert "Token Plan 用量上限" in message
+    assert "套餐额度" in message
+    assert "ChatCompletion" not in message
