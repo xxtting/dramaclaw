@@ -2279,7 +2279,106 @@
     },
     "reExtractTitle": "Trích xuất lại nhân vật",
     "reExtractDesc": "Trích xuất lại nhân vật? Thao tác này sẽ lấy lại từ sơ đồ và ghi đè dữ liệu nhân vật hiện có.",
-    "costumeAlt": "Trang phục"
+    "costumeAlt": "Trang phục",
+    "autoRun": {
+      "title": "Chạy tiếp một chạm",
+      "button": "Chạy tiếp một chạm",
+      "description": "Tự động bổ sung tài sản theo thứ tự: lấy nhân vật và tạo chân dung/bốn góc, dựng bối cảnh và tạo ảnh bối cảnh, trích xuất đạo cụ từ kịch bản và tạo ảnh tham chiếu.",
+      "optionsTitle": "Các bước cần chạy",
+      "options": {
+        "regenerateImages": "Tạo lại ảnh chân dung đã có",
+        "imageConcurrency": "Số ảnh chạy đồng thời",
+        "regenerateTurnarounds": "Tạo lại ảnh bốn góc đã có"
+      },
+      "status": {
+        "idle": "Chưa bắt đầu",
+        "pending": "Đang xếp hàng",
+        "running": "Đang chạy",
+        "completed": "Hoàn tất",
+        "failed": "Thất bại",
+        "cancelled": "Đã hủy"
+      },
+      "stepStatus": {
+        "pending": "Chờ",
+        "running": "Đang chạy",
+        "completed": "Xong",
+        "failed": "Lỗi",
+        "skipped": "Bỏ qua"
+      },
+      "steps": {
+        "characters": {
+          "title": "Lấy nhân vật",
+          "hint": "Trích xuất nhân vật từ kịch bản và đồ thị"
+        },
+        "character_images": {
+          "title": "Tạo ảnh nhân vật",
+          "hint": "Tạo ảnh chân dung cho mọi nhân vật"
+        },
+        "scenes": {
+          "title": "Dựng bối cảnh",
+          "hint": "Hoàn thiện danh mục bối cảnh"
+        },
+        "props": {
+          "title": "Lấy đạo cục từ kịch bản",
+          "hint": "Trích xuất đạo cục có ý nghĩa cốt truyện theo tập"
+        },
+        "character_turnarounds": {
+          "title": "Tạo ảnh bốn góc cho nhân vật",
+          "hint": "Bốn góc nhìn làm tham chiếu video"
+        },
+        "scene_images": {
+          "title": "Tạo ảnh bối cảnh",
+          "hint": "Tạo ảnh master 16:9 cho mọi bối cảnh"
+        },
+        "prop_images": {
+          "title": "Tạo ảnh đạo cụ",
+          "hint": "Tạo ảnh tham chiếu ba góc nhìn cho mọi đạo cụ"
+        }
+      },
+      "actions": {
+        "start": "Bắt đầu",
+        "rerun": "Chạy lại",
+        "cancel": "Hủy",
+        "close": "Đóng",
+        "hide": "Ẩn tiến trình"
+      },
+      "toasts": {
+        "started": "Đã bắt đầu chạy tiếp",
+        "cancelling": "Sẽ dừng sau khi bước hiện tại hoàn tất"
+      }
+    },
+    "turnaround": {
+      "title": "Ảnh bốn góc nhân vật",
+      "generate": "Tạo ảnh bốn góc",
+      "regenerate": "Tạo lại ảnh bốn góc",
+      "generating": "Đang tạo ảnh bốn góc",
+      "hint": "Một tấm gồm cận mặt, toàn thân chính diện, toàn thân 3/4 (45°) và mặt sau — dùng làm ảnh tham chiếu nhân vật cho tạo video.",
+      "needsPortrait": "Hãy tạo ảnh chân dung nhân vật trước; ảnh bốn góc dùng ảnh đó làm neo nhận dạng."
+    },
+    "autoGenerate": {
+      "button": "Tạo lại",
+      "toasts": {
+        "started": "Đã bắt đầu tạo lại toàn bộ ảnh trong mục này",
+        "completed": "Đã tạo lại toàn bộ ảnh trong mục này",
+        "failed": "Tạo lại thất bại, hãy xem trung tâm tác vụ"
+      }
+    },
+    "autoExtractProps": {
+      "button": "Trích xuất tự động",
+      "toasts": {
+        "started": "Đang trích xuất đạo cụ từ kịch bản và tạo prompt",
+        "completed": "Đã trích xuất đạo cụ và tạo prompt",
+        "failed": "Trích xuất đạo cụ thất bại, hãy xem trung tâm tác vụ"
+      }
+    },
+    "autoTurnaround": {
+      "button": "Tạo tất cả bốn góc nhìn",
+      "toasts": {
+        "started": "Đã bắt đầu tạo / tạo lại ảnh bốn góc nhìn cho tất cả nhân vật",
+        "completed": "Đã tạo xong ảnh bốn góc nhìn cho tất cả nhân vật",
+        "failed": "Tạo ảnh bốn góc nhìn thất bại, hãy xem trung tâm tác vụ"
+      }
+    }
   },
   "auth": {
     "login": "Đăng nhập",
@@ -8095,7 +8194,7 @@
           "newapi": "Nguồn: kênh NewAPI",
           "upstream": "Nguồn: upstream trực tiếp",
           "none": "Chưa tải danh sách model"
-          },
+        },
         "errors": {
           "timeout": "Hết thời gian; kiểm tra địa chỉ kênh và mạng",
           "unauthorized": "Upstream từ chối API key",
@@ -8105,7 +8204,7 @@
           "gateway_error": "Upstream trả về lỗi",
           "invalid_response": "Upstream trả về dữ liệu không đúng định dạng",
           "gateway_failed": "Không lấy được model từ kênh NewAPI"
-          },
+        },
         "syncFirst": "Đồng bộ key và Base URL của kênh trước khi lấy danh sách model."
       },
       "featureModels": {

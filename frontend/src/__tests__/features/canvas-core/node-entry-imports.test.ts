@@ -41,7 +41,8 @@ const BROWSER_GLOBALS = new Set([
 ]);
 
 function relative(file: string): string {
-  return path.relative(srcRoot, file);
+  // Tests assert POSIX-style paths; Windows returns backslashes from path.relative.
+  return path.relative(srcRoot, file).split(path.sep).join("/");
 }
 
 /** Problems that would stop the reached modules from loading or running in Node. */
@@ -69,20 +70,45 @@ function browserDependencies(graph: ImportGraph): string[] {
  */
 function unguardedBrowserGlobals(fileName: string, text: string): string[] {
   const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
-  const options: ts.CompilerOptions = { noLib: true, noResolve: true, types: [] };
-  const host = ts.createCompilerHost(options);
-  const program = ts.createProgram({
-    rootNames: [fileName],
-    options,
-    host: { ...host, getSourceFile: (name) => (name === fileName ? source : undefined) },
-  });
-  const checker = program.getTypeChecker();
+  // Resolve shadowing lexically instead of via a type checker: these files are
+  // parsed in isolation (no lib / no imports resolved), so symbol resolution
+  // misses parameters such as `function normalizeHistory(history) { ... }` and
+  // reports them as reads of the browser `history` global.
+  const nameMatches = (name: ts.Node | undefined, text: string): boolean =>
+    !!name && ts.isIdentifier(name) && name.text === text;
+
+  const declaredInScope = (scope: ts.Node, text: string, position: number): boolean => {
+    if (ts.isFunctionLike(scope) && scope.parameters.some((p) => nameMatches(p.name, text))) {
+      return true;
+    }
+    const statements = ts.isBlock(scope) || ts.isSourceFile(scope) ? scope.statements : [];
+    for (const statement of statements) {
+      if (statement.getStart() >= position) break;
+      if (
+        ts.isVariableStatement(statement) &&
+        statement.declarationList.declarations.some((d) => nameMatches(d.name, text))
+      ) return true;
+      if (
+        (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
+        nameMatches(statement.name, text)
+      ) return true;
+      if (ts.isImportDeclaration(statement) && statement.importClause) {
+        const clause = statement.importClause;
+        if (nameMatches(clause.name, text)) return true;
+        const bindings = clause.namedBindings;
+        if (bindings && ts.isNamespaceImport(bindings) && nameMatches(bindings.name, text)) return true;
+        if (bindings && ts.isNamedImports(bindings) &&
+          bindings.elements.some((element) => nameMatches(element.name, text))) return true;
+      }
+    }
+    return false;
+  };
+
   const declaredHere = (node: ts.Identifier): boolean => {
-    const symbol = ts.isShorthandPropertyAssignment(node.parent)
-      ? checker.getShorthandAssignmentValueSymbol(node.parent)
-      : checker.getSymbolAtLocation(node);
-    const declarations = symbol?.declarations ?? [];
-    return declarations.some((declaration) => declaration.getSourceFile() === source);
+    for (let scope: ts.Node = node; scope.parent; scope = scope.parent) {
+      if (declaredInScope(scope, node.text, node.getStart())) return true;
+    }
+    return false;
   };
 
   const found: string[] = [];

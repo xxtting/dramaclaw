@@ -125,6 +125,18 @@ vi.mock("@/lib/queries/model-gateway", () => ({
     isError: false,
     refetch: vi.fn(),
   }),
+  useUpstreamModels: () => ({
+    data: undefined,
+    isFetching: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useComfyUiModels: () => ({
+    data: undefined,
+    isFetching: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
 }));
 
 vi.mock("sonner", () => ({

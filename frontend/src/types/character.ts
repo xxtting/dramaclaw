@@ -75,6 +75,12 @@ export interface Character {
   voice_samples_by_age_group?: Record<string, CharacterVoiceSample>;
   portrait_path?: string | null;
   portrait_url?: string | null;
+  /**
+   * 角色四视图：一张「全脸特写 + 正面全身 + 45° 三分全身 + 背面全身」的
+   * reference sheet，供后续视频生成当角色参照图。角色级资产，不是身份级。
+   */
+  turnaround_path?: string | null;
+  turnaround_url?: string | null;
   history_url?: string;
   restore_url?: string;
   /**

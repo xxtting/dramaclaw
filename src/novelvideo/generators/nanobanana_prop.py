@@ -163,6 +163,46 @@ async def generate_prop_reference(
         raise TypeError("egress_context must be a TrustedEgressContext")
     if egress_context is None:
         egress_context = ambient_organization_egress_context()
+
+    # 模型若在「图片 / 视频 / 音频生成模型」里映射到本机 ComfyUI，就走直连。
+    # 与场景源图 / 360 全景同源：网关的 ComfyUI 适配器只挂在 task 通道，
+    # /v1/images/generations 会被原样转发并被 ComfyUI 拒为 405。
+    # 放在 egress 分支之前，因为「映射到本地算力」是用户显式的渠道选择。
+    from novelvideo.model_gateway_settings import (
+        resolve_comfyui_mapped_image_model,
+    )
+
+    _provider_hint, _model_hint = _prop_reference_image_source(model)
+    mapped_model = resolve_comfyui_mapped_image_model(
+        _model_hint or resolve_prop_reference_image_model()
+    )
+    if mapped_model:
+        from novelvideo.generators.comfyui_image import (
+            comfyui_image_dimensions,
+            generate_comfyui_image,
+        )
+
+        prompt = build_prop_reference_prompt(
+            visual_prompt=visual_prompt,
+            style_keywords=style_keywords,
+            style=style,
+            project_dir=project_dir,
+            state_dir=state_dir,
+        )
+        # 0.5K 是给远程 API 省额度的档位；本地算力不计费，用 1K 保住三视图细节。
+        width, height = comfyui_image_dimensions(PROP_REF_ASPECT_RATIO, "1K")
+        image_bytes = await generate_comfyui_image(
+            mapped_model,
+            prompt,
+            width=width,
+            height=height,
+        )
+        target = Path(output_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(image_bytes)
+        print(f"[PropRefGen] 三视图已生成(本地 ComfyUI 直连): {target}")
+        return str(target)
+
     if egress_context is not None and egress_context.is_organization:
         _selected_provider, selected_model = _prop_reference_image_source(model)
         prompt = build_prop_reference_prompt(

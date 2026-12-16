@@ -28,6 +28,22 @@ def compute_portrait_path(project_dir: Path, char_name: str) -> str:
     return str(path) if path.exists() else ""
 
 
+def canonical_turnaround_path(project_dir: Path, char_name: str) -> Path:
+    """Canonical character turnaround (四视图) slot path.
+
+    四视图是角色级资产，不是 identity 级：同一个角色不论有几个年龄段/造型
+    变体，都共用这一张「全脸 + 正面全身 + 45° 三分全身 + 背面全身」的
+    reference sheet。视频生成拿它当角色参照图，比单张面部特写更稳。
+    """
+    return project_dir / "assets" / "characters" / char_name / "turnaround.png"
+
+
+def compute_turnaround_path(project_dir: Path, char_name: str) -> str:
+    """动态计算角色四视图路径。文件不存在时返回空串。"""
+    path = canonical_turnaround_path(project_dir, char_name)
+    return str(path) if path.exists() else ""
+
+
 def compute_scene_reference_path(project_dir: Path, scene_name: str) -> str:
     """动态计算场景参考图路径。
 

@@ -102,8 +102,33 @@ COMFY_WORKFLOW_MANAGED_CONFIG_KEY = "_dcManagedByWorkflow"
 
 
 def _default_comfyui_media_model_config(
-    model: str, *, workflow_ids: list[str] | None = None
+    model: str,
+    *,
+    workflow_ids: list[str] | None = None,
+    media_type: str = "video",
 ) -> dict[str, Any]:
+    # 图片工作流自动生成的模型条目必须走 images/generations，且不能带视频专属
+    # 能力字段（minDuration / maxDuration / supportedModes 等），否则目录校验会
+    # 直接拒绝，导致保存 ComfyUI 渠道时返回 400。
+    if str(media_type or "").strip().lower() == "image":
+        return {
+            "request": {"endpoint": "images/generations", "parameters": []},
+            "resolutionOptions": ["1k", "2k", "4k"],
+            "ratioOptions": [
+                "1:1",
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "3:2",
+                "2:3",
+                "4:5",
+                "5:4",
+                "21:9",
+            ],
+            "qualityOptions": ["low", "medium", "high"],
+            COMFY_WORKFLOW_MANAGED_CONFIG_KEY: True,
+        }
     route_tokens = {
         token
         for value in (workflow_ids or [model])
@@ -157,6 +182,7 @@ def _comfyui_media_model_config(
     previous: dict[str, Any] | None,
     *,
     workflow_ids: list[str] | None = None,
+    media_type: str = "video",
 ) -> dict[str, Any]:
     current = previous if isinstance(previous, dict) else {}
     # Older channel saves created workflow models with only a request block.
@@ -166,6 +192,7 @@ def _comfyui_media_model_config(
             **_default_comfyui_media_model_config(
                 model,
                 workflow_ids=workflow_ids,
+                media_type=media_type,
             ),
             **current,
         }
@@ -1235,6 +1262,7 @@ async def save_custom_newapi_provider_channels(
                             model,
                             previous.get("config"),
                             workflow_ids=workflow_ids,
+                            media_type=str(previous.get("mediaType") or "video"),
                         ),
                     }
             save_newapi_media_model_mappings(media_mappings)

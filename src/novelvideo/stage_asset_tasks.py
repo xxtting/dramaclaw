@@ -225,7 +225,7 @@ def _confirm_scene_360_model_call(
 
 def resolve_scene_360_image_provider(provider: str = "") -> str:
     """Return the provider used by scene 360 image generation."""
-    return (
+    resolved = (
         (
             provider
             or os.environ.get("SCENE_360_IMAGE_PROVIDER")
@@ -236,6 +236,25 @@ def resolve_scene_360_image_provider(provider: str = "") -> str:
         .strip()
         .lower()
     )
+    if resolved == "newapi":
+        # 图像模型若在「图片 / 视频 / 音频生成模型」里被映射到 ComfyUI 本地直连，
+        # 就自适应切到直连。否则请求会被 NewAPI 原样转发给 ComfyUI 的
+        # /v1/images/generations —— 那个路径不存在（网关的 ComfyUI 适配器只挂在
+        # task 通道），结果是 405 或一句没有线索的 "do request failed"。
+        # 角色肖像与场景源图都已按同一规则切换，360 全景保持一致。
+        from novelvideo.config import NEWAPI_IMAGE_MODEL
+        from novelvideo.model_gateway_settings import (
+            resolve_comfyui_mapped_image_model,
+        )
+
+        candidate = (
+            os.environ.get("SCENE_360_IMAGE_MODEL")
+            or os.environ.get("NEWAPI_IMAGE_MODEL")
+            or NEWAPI_IMAGE_MODEL
+        )
+        if resolve_comfyui_mapped_image_model(candidate):
+            return "comfyui"
+    return resolved
 
 
 class Scene360ImageModelSelectionError(ValueError):
@@ -291,6 +310,15 @@ def resolve_scene_360_image_model(provider: str = "", model: str = "") -> str:
         )
     if resolved_provider == "openai":
         return os.environ.get("OPENAI_IMAGE_MODEL") or "gpt-image-2"
+    if resolved_provider == "comfyui":
+        # ComfyUI 直连按媒体模型 ID 找工作流路由。
+        from novelvideo.config import COMFYUI_IMAGE_MODEL
+        from novelvideo.model_gateway_settings import (
+            resolve_comfyui_mapped_image_model,
+        )
+
+        candidate = os.environ.get("SCENE_360_IMAGE_MODEL") or COMFYUI_IMAGE_MODEL
+        return resolve_comfyui_mapped_image_model(candidate) or candidate
     if resolved_provider == "newapi":
         from novelvideo.config import NEWAPI_IMAGE_MODEL
 
@@ -1484,6 +1512,12 @@ def run_scene_360(
         resolved_model = model_authority.model.strip()
     style = (style or os.environ.get("SCENE_360_STYLE") or "realistic").strip()
     image_size = (image_size or os.environ.get("SCENE_360_IMAGE_SIZE") or "2K").strip()
+    if provider == "comfyui":
+        # 本地直连默认降到 1K（10GB 级显卡在 2K latent 上会 offload 卡十几分钟）。
+        # 与 scene_360_builder 的兜底保持一致，让进度文案 / 计费 / CLI 参数不撒谎。
+        image_size = (
+            os.environ.get("SCENE_360_COMFYUI_IMAGE_SIZE") or "1K"
+        ).strip()
     quality = (
         quality
         or os.environ.get("SCENE_360_IMAGE_QUALITY")

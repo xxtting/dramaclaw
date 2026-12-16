@@ -687,6 +687,8 @@ INDEXTTS2_RECORD_MODEL = (
 )
 NEWAPI_IMAGE_MODEL = os.environ.get("NEWAPI_IMAGE_MODEL", "LingShan-G2")
 NEWAPI_NANOBANANA2_MODEL = os.environ.get("NEWAPI_NANOBANANA2_MODEL", "LingShan-NB-2")
+# 本机 ComfyUI 直连出图用的媒体模型 ID（对应 ComfyUI 渠道路由 match.models 里的名字）
+COMFYUI_IMAGE_MODEL = os.environ.get("COMFYUI_IMAGE_MODEL", "LingShan-G2")
 SCENE_MASTER_IMAGE_PROVIDER = (
     os.environ.get("SCENE_MASTER_IMAGE_PROVIDER", "").strip().lower() or "newapi"
 )
@@ -1148,11 +1150,17 @@ IMAGE_GENERATION_SELECTIONS: dict[str, dict[str, str]] = {
         "provider": "newapi",
         "model": NEWAPI_NANOBANANA2_MODEL,
     },
+    "comfyui_local_image": {
+        "label": f"ComfyUI 本地出图 · {COMFYUI_IMAGE_MODEL}",
+        "provider": "comfyui",
+        "model": COMFYUI_IMAGE_MODEL,
+    },
 }
 
 VISIBLE_IMAGE_GENERATION_SELECTION_KEYS = (
     "newapi_gpt_image2",
     "newapi_nanobanana2",
+    "comfyui_local_image",
 )
 
 LEGACY_IMAGE_GENERATION_SELECTION_ALIASES = {
@@ -1358,12 +1366,37 @@ def _image_provider_config(
             "model": model or OPENAI_IMAGE_MODEL,
         }
     if provider == "newapi":
-        gateway = get_effective_newapi_gateway_config()
+        model_name = model or NEWAPI_IMAGE_MODEL
+        # 图片模型若在「图片 / 视频 / 音频生成模型」里被映射到 ComfyUI 本地直连，
+        # 就自适应切到直连，而不是把请求发到 NewAPI 的 /v1/images/generations
+        # （ComfyUI 适配器只挂在 task 通道，图片端点会被拒为 405）。
+        from novelvideo.model_gateway_settings import (
+            resolve_comfyui_mapped_image_model,
+        )
+
+        comfyui_model = resolve_comfyui_mapped_image_model(model_name)
+        if comfyui_model:
+            provider = "comfyui"
+            model = comfyui_model
+        if provider != "comfyui":
+            gateway = get_effective_newapi_gateway_config()
+            return {
+                "provider": provider,
+                "api_key": gateway.api_key,
+                "model": model_name,
+                "base_url": gateway.base_url,
+            }
+    if provider == "comfyui":
+        # 本机 ComfyUI 直连：不经过 NewAPI 网关（网关的 ComfyUI 适配器只挂在
+        # task 通道，图片端点会被原样转发并被 ComfyUI 拒为 405）。
+        from novelvideo.model_gateway_settings import get_newapi_provider_channel
+
+        channel = get_newapi_provider_channel("comfyui") or {}
         return {
             "provider": provider,
-            "api_key": gateway.api_key,
-            "model": model or NEWAPI_IMAGE_MODEL,
-            "base_url": gateway.base_url,
+            "api_key": str(channel.get("upstreamKey") or "comfyui-local"),
+            "model": model or COMFYUI_IMAGE_MODEL,
+            "base_url": str(channel.get("baseUrl") or "").rstrip("/"),
         }
 
     return {
@@ -1381,14 +1414,16 @@ def get_grid_generation_config(
 ) -> dict:
     """获取网格生成配置。
 
-    支持四种 Provider:
+    支持的 Provider:
     - google: 直连 Google AI Studio (GOOGLE_AI_API_KEY)
     - openrouter: 通过 OpenRouter 代理 (OPENROUTER_API_KEY)，成本降低 60 倍
     - openai: 通过 OpenAI Image API (OPENAI_API_KEY)，默认 gpt-image-2
     - huimeng: 通过 HuiMeng Tasks API (HUIMENGI_API_KEY)
+    - newapi: 通过 NewAPI 网关 (NEWAPI_API_KEY)
+    - comfyui: 直连本机 ComfyUI /prompt，不经过 NewAPI
 
     环境变量:
-    - NANOBANANA_PROVIDER: "google" / "openrouter" / "openai" / "huimeng"
+    - NANOBANANA_PROVIDER: "google" / "openrouter" / "openai" / "huimeng" / "newapi" / "comfyui"
     - GOOGLE_AI_API_KEY: Google AI Studio API Key
     - OPENROUTER_API_KEY: OpenRouter API Key
     - OPENAI_API_KEY: OpenAI API Key

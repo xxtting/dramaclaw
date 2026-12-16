@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from novelvideo.shared.failure_signals import with_upstream_status
 from novelvideo.config import (
+    COMFYUI_IMAGE_MODEL,
     HUIMENG_IMAGE_MODEL,
     NEWAPI_IMAGE_MODEL,
     OPENAI_IMAGE_MODEL,
@@ -841,7 +842,10 @@ async def run(args: argparse.Namespace) -> int:
     spatial_contract_path: Path | None = None
     overlap_prompt_insert = ""
     overlap_analysis_path: Path | None = None
-    if not args.text_only:
+    # ComfyUI 直连工作流是纯文生图（无图片输入节点），收不了参考图。
+    # 直接跳过参考图准备，让 build_prompt 走「无参考图」分支，只依赖场景文本
+    # 与风格预设构造 360 全景 prompt，避免 prompt 里出现悬空的 "Reference image N"。
+    if not args.text_only and provider != "comfyui":
         master = repo_path(args.master)
         if not master.exists():
             raise FileNotFoundError(master)
@@ -969,6 +973,9 @@ async def run(args: argparse.Namespace) -> int:
         reference_images = None  # type: ignore[assignment]
 
     provider_trace: dict[str, str] = {}
+    # newapi 分支用 walrus 往里写「文件是否已由网关直接落盘」，其它分支用不到。
+    # 先给个空 dict，收尾判断里那个 `provider == "newapi" and ...` 才能一直安全。
+    image_delivery_state: dict = {}
     prompt = build_prompt(
         scene_name=args.scene_name,
         scene_description=args.scene_description,
@@ -1058,6 +1065,38 @@ async def run(args: argparse.Namespace) -> int:
             delivery_state=(image_delivery_state := {}),
             read_copied_bytes=False,
         )
+    elif provider == "comfyui":
+        # 本机 ComfyUI 直连：不经过 NewAPI 网关，纯本地算力出图。
+        # 网关的 ComfyUI 适配器只挂在 task 通道，图片端点会被原样转发并被
+        # ComfyUI 拒为 405；角色肖像与场景源图都已改走这条直连路径。
+        from novelvideo.generators.comfyui_image import (
+            ComfyUiImageError,
+            comfyui_image_dimensions,
+            generate_comfyui_image,
+        )
+
+        model = args.model or COMFYUI_IMAGE_MODEL
+        # 2:1 2K 全景是 2048x1024，latent 显存开销约为角色图的 4 倍；在 10GB 级
+        # 显卡上会触发 offload，8 步 turbo 工作流也可能拖到十几分钟。本地直连
+        # 默认降到 1K，显存充裕时可用 SCENE_360_COMFYUI_IMAGE_SIZE=2K 覆盖。
+        args.image_size = (
+            os.environ.get("SCENE_360_COMFYUI_IMAGE_SIZE") or "1K"
+        ).strip()
+        width, height = comfyui_image_dimensions("2:1", args.image_size)
+        # 直连客户端默认 600s 对全景这档尺寸偏短；360 任务整体超时是 1800s，
+        # 这里给 1500s，留 300s 余量给写盘 / contact sheet / manifest 收尾。
+        try:
+            image_bytes = await generate_comfyui_image(
+                model,
+                prompt,
+                width=width,
+                height=height,
+                timeout_seconds=1500,
+            )
+        except ComfyUiImageError as exc:
+            raise with_upstream_status(RuntimeError(str(exc)), str(exc)) from exc
+        _text = ""
+        error = ""
     elif provider == "openrouter":
         api_key = os.environ.get("OPENROUTER_API_KEY")
         if not api_key:

@@ -2396,6 +2396,105 @@
       "casualWear": "평상복",
       "formalWear": "정장",
       "courtDress": "궁중 의상"
+    },
+    "autoRun": {
+      "title": "원클릭 이어하기",
+      "button": "원클릭 이어하기",
+      "description": "순서대로 자산을 채웁니다: 캐릭터 추출 및 초상/사방뷰 생성, 장면 구축 및 장면 이미지 생성, 대본에서 소품 추출 및 소품 참고 이미지 생성.",
+      "optionsTitle": "실행할 단계",
+      "options": {
+        "regenerateImages": "이미 있는 초상화도 다시 생성",
+        "imageConcurrency": "이미지 동시 실행 수",
+        "regenerateTurnarounds": "이미 있는 턴어라운드도 다시 생성"
+      },
+      "status": {
+        "idle": "시작 전",
+        "pending": "대기 중",
+        "running": "실행 중",
+        "completed": "완료",
+        "failed": "실패",
+        "cancelled": "취소됨"
+      },
+      "stepStatus": {
+        "pending": "대기",
+        "running": "실행 중",
+        "completed": "완료",
+        "failed": "실패",
+        "skipped": "건너뜀"
+      },
+      "steps": {
+        "characters": {
+          "title": "캐릭터 자동 추출",
+          "hint": "대본과 지식 그래프에서 캐릭터 추출"
+        },
+        "character_images": {
+          "title": "캐릭터 이미지 생성",
+          "hint": "모든 캐릭터의 초상화 생성"
+        },
+        "scenes": {
+          "title": "장면 자동 구축",
+          "hint": "장면 목록 보완"
+        },
+        "props": {
+          "title": "대본에서 소품 추출",
+          "hint": "에피소드별 줄거리 소품 추출"
+        },
+        "character_turnarounds": {
+          "title": "캐릭터 턴어라운드 생성",
+          "hint": "영상 참조용 네 가지 시점"
+        },
+        "scene_images": {
+          "title": "장면 이미지 생성",
+          "hint": "모든 장면의 16:9 마스터 이미지 생성"
+        },
+        "prop_images": {
+          "title": "소품 이미지 생성",
+          "hint": "모든 소품의 3면 참고 이미지 생성"
+        }
+      },
+      "actions": {
+        "start": "시작",
+        "rerun": "다시 실행",
+        "cancel": "취소",
+        "close": "닫기",
+        "hide": "진행 상황 숨기기"
+      },
+      "toasts": {
+        "started": "이어하기 작업을 시작했습니다",
+        "cancelling": "현재 단계가 끝난 뒤 중지됩니다"
+      }
+    },
+    "turnaround": {
+      "title": "캐릭터 턴어라운드",
+      "generate": "턴어라운드 생성",
+      "regenerate": "턴어라운드 다시 생성",
+      "generating": "턴어라운드 생성 중",
+      "hint": "얼굴 클로즈업, 정면 전신, 45도 3/4 전신, 뒷모습을 한 장에 담은 시트입니다. 영상 생성의 캐릭터 참조 이미지로 바로 쓸 수 있습니다.",
+      "needsPortrait": "먼저 캐릭터의 초상화를 생성하세요. 턴어라운드는 이를 정체성 앵커로 사용합니다."
+    },
+    "autoGenerate": {
+      "button": "다시 생성",
+      "toasts": {
+        "started": "현재 섹션의 모든 이미지를 다시 생성하기 시작했습니다",
+        "completed": "현재 섹션의 모든 이미지를 다시 생성했습니다",
+        "failed": "다시 생성이 실패했습니다. 작업 센터를 확인하세요"
+      }
+    },
+    "autoExtractProps": {
+      "button": "자동 추출",
+      "toasts": {
+        "started": "대본에서 소품을 추출하고 프롬프트를 생성합니다",
+        "completed": "소품을 추출하고 프롬프트를 생성했습니다",
+        "failed": "소품 자동 추출이 실패했습니다. 작업 센터를 확인하세요"
+      }
+    },
+    "autoTurnaround": {
+      "button": "턴어라운드 일괄 생성",
+      "toasts": {
+        "started": "모든 캐릭터의 턴어라운드를 생성/재생성하기 시작했습니다",
+        "completed": "모든 캐릭터의 턴어라운드 생성이 완료되었습니다",
+        "failed": "턴어라운드 생성에 실패했습니다. 작업 센터를 확인하세요"
+      }
     }
   },
   "auth": {
@@ -8482,7 +8581,7 @@
           "newapi": "출처: NewAPI 채널",
           "upstream": "출처: 업스트림 직접 연결",
           "none": "아직 모델 목록을 가져오지 않았습니다"
-          },
+        },
         "errors": {
           "timeout": "시간 초과. 채널 주소와 네트워크를 확인하세요",
           "unauthorized": "업스트림이 API 키를 거부했습니다",
@@ -8492,7 +8591,7 @@
           "gateway_error": "업스트림이 오류를 반환했습니다",
           "invalid_response": "업스트림 응답 형식이 올바르지 않습니다",
           "gateway_failed": "NewAPI 채널에서 모델을 가져오지 못했습니다"
-          },
+        },
         "syncFirst": "모델을 가져오기 전에 채널 키와 기본 URL을 동기화해 주세요."
       },
       "featureModels": {

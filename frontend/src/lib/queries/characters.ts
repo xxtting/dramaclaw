@@ -183,6 +183,24 @@ export function useGeneratePortraitAsync(project: string, name: string) {
   });
 }
 
+/**
+ * 启动角色四视图（turnaround）生成任务。
+ *
+ * 四视图是一张「全脸特写 + 正面全身 + 45° 三分全身 + 背面全身」的
+ * reference sheet，视频生成拿它当角色参照图比单张面部特写稳。
+ */
+export function useGenerateTurnaroundAsync(project: string, name: string) {
+  return useMutation({
+    mutationFn: (data?: { style?: string; ethnicity?: string; model?: string }) =>
+      jsonWithBackendError<TaskResponse | ErrorResponse>(
+        api.post(p`api/v1/projects/${project}/characters/${name}/turnaround-async`, {
+          json: data ?? {},
+          throwHttpErrors: false,
+        }),
+      ),
+  });
+}
+
 export function useUploadPortrait(project: string, name: string) {
   const qc = useQueryClient();
   return useMutation({

@@ -84,7 +84,7 @@ describe("channel model input", () => {
     server.use(http.post(endpoint, () => HttpResponse.json({ detail: "unsupported" }, { status: 502 })));
     const { user } = setup({ initial: "my-custom-model" });
     await user.click(screen.getByRole("button", { name: "获取模型列表" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("未能获取模型列表");
+    expect(await screen.findByRole("alert")).toHaveTextContent("未能从 NewAPI 渠道获取模型列表");
     const input = screen.getByRole("combobox", { name: "上游模型" });
     expect(input).toHaveValue("my-custom-model");
     await user.clear(input);

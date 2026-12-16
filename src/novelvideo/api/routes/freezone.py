@@ -544,6 +544,7 @@ from novelvideo.utils.path_resolver import (
     canonical_prop_reference_path,
     canonical_scene_master_path,
     canonical_scene_reverse_master_path,
+    canonical_turnaround_path,
 )
 from novelvideo.utils.static_urls import project_static_url
 from novelvideo.utils.upload_safety import MAX_PROJECT_UPLOAD_BYTES, create_staged_upload_file
@@ -10997,6 +10998,20 @@ async def freezone_sync_asset_library_from_mainline(
                     "media": "image",
                     "source": "character",
                     "url": portrait_url,
+                }
+            )
+        # 四视图：一张图四个视角（全脸 + 正面全身 + 三分全身 + 背面全身），
+        # 视频生成拿它当角色参照图比单张面部特写稳。单独列一条，id 带
+        # :turnaround 后缀，避免和上面的肖像条目在选择器里互相覆盖。
+        turnaround_url = _static_url(canonical_turnaround_path(project_dir, name))
+        if turnaround_url:
+            assets.append(
+                {
+                    "id": f"mainline:character:{name}:turnaround",
+                    "name": f"{name}（四视图）",
+                    "media": "image",
+                    "source": "character",
+                    "url": turnaround_url,
                 }
             )
         # 走全站统一的三级声线级联（身份覆盖 → 年龄段预设 → 角色默认），并让

@@ -1776,3 +1776,31 @@ def build_media_relay_status(
             else aliyun_configured
         ),
     }
+
+
+def resolve_comfyui_mapped_image_model(model: str | None) -> str:
+    """Return the model id when it is mapped to a local ComfyUI image source.
+
+    The ComfyUI adapter on the gateway only serves the task channel, so an
+    image request sent to ``/v1/images/generations`` is forwarded verbatim to
+    the ComfyUI instance and rejected with 405. When a model is mapped to a
+    local ComfyUI image source in 「图片 / 视频 / 音频生成模型」, callers that
+    would otherwise go through the gateway have to talk to ComfyUI directly.
+
+    Returns an empty string when the model is not mapped to ComfyUI.
+    """
+    model_name = str(model or "").strip()
+    if not model_name:
+        return ""
+    try:
+        mapping = get_newapi_media_model_mappings().get(model_name) or {}
+    except Exception:
+        return ""
+    media_type = str(mapping.get("mediaType") or "image").lower()
+    if (
+        str(mapping.get("provider") or "").lower() == "comfyui"
+        and mapping.get("enabled", True)
+        and media_type == "image"
+    ):
+        return model_name
+    return ""

@@ -579,6 +579,8 @@ def wait_for_db(cfg: NewApiProvisionerConfig) -> NewApiDB:
 def wait_for_newapi(cfg: NewApiProvisionerConfig) -> None:
     if not cfg.admin_base_url:
         raise RuntimeError("NEWAPI_ADMIN_BASE_URL is required")
+    host = (urlparse(cfg.admin_base_url).hostname or "").strip().lower()
+    loopback = host in {"127.0.0.1", "localhost", "::1"}
     deadline = time.monotonic() + cfg.init_timeout_ms / 1000
     last_error: Exception | None = None
     while time.monotonic() < deadline:
@@ -588,6 +590,14 @@ def wait_for_newapi(cfg: NewApiProvisionerConfig) -> None:
             if res.status_code < 500:
                 return
             last_error = RuntimeError(f"HTTP {res.status_code}")
+        except httpx.ConnectError as exc:
+            # 本机管理端连不上就是没启动，继续轮询两分钟只会把前端请求拖到超时。
+            if loopback:
+                raise RuntimeError(
+                    f"NewAPI 管理端不可达：{cfg.admin_base_url}；"
+                    "请先启动本地 NewAPI 服务，或修改管理端地址"
+                ) from exc
+            last_error = exc
         except Exception as exc:
             last_error = exc
         time.sleep(1.5)

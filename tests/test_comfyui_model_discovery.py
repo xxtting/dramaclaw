@@ -186,9 +186,12 @@ class TestProxyBypass:
 
         _httpx.Client = spy  # type: ignore[assignment]
         try:
-            with pytest.raises(Exception):
-                # 地址不可达也没关系，这里只关心 client 的构造参数
-                _fetch("http://192.168.0.33:8188", timeout=0.2)
+            # 地址不可达也没关系，这里只关心 client 的构造参数。实现会在地址
+            # 不通时自动尝试本机常见端口，本机 ComfyUI 开着就可能成功返回，
+            # 因此不能要求这里一定抛异常。
+            _fetch("http://192.168.0.33:8188", timeout=0.2)
+        except Exception:
+            pass
         finally:
             _httpx.Client = original  # type: ignore[assignment]
 

@@ -35,7 +35,7 @@ export const MINIMAX_H3_SLA_4STEP_WORKFLOW: Record<
       filename_prefix: "video/01_reference_4step_sla",
       format: "auto",
       codec: "auto",
-      video: [130, 0],
+      video: ["130", 0],
     },
   },
   "115": {
@@ -67,15 +67,15 @@ export const MINIMAX_H3_SLA_4STEP_WORKFLOW: Record<
   "121": {
     class_type: "VAEDecodeAudio",
     inputs: {
-      samples: [125, 0],
-      vae: [120, 0],
+      samples: ["125", 0],
+      vae: ["120", 0],
     },
   },
   "122": {
     class_type: "VAEDecode",
     inputs: {
-      samples: [125, 0],
-      vae: [119, 0],
+      samples: ["125", 0],
+      vae: ["119", 0],
     },
   },
   "124": {
@@ -84,24 +84,24 @@ export const MINIMAX_H3_SLA_4STEP_WORKFLOW: Record<
       scheduler: "simple",
       steps: 4,
       denoise: 1.0,
-      model: [142, 0],
+      model: ["142", 0],
     },
   },
   "125": {
     class_type: "SamplerCustomAdvanced",
     inputs: {
-      noise: [129, 0],
-      guider: [126, 0],
-      sampler: [135, 0],
-      sigmas: [124, 0],
-      latent_image: [131, 1],
+      noise: ["129", 0],
+      guider: ["126", 0],
+      sampler: ["135", 0],
+      sigmas: ["124", 0],
+      latent_image: ["131", 1],
     },
   },
   "126": {
     class_type: "BasicGuider",
     inputs: {
-      model: [142, 0],
-      conditioning: [131, 0],
+      model: ["142", 0],
+      conditioning: ["131", 0],
     },
   },
   "127": {
@@ -131,26 +131,26 @@ export const MINIMAX_H3_SLA_4STEP_WORKFLOW: Record<
       fps: 24,
       bit_depth: 8,
       color_space: "sRGB",
-      images: [122, 0],
-      audio: [121, 0],
+      images: ["122", 0],
+      audio: ["121", 0],
     },
   },
   "131": {
     class_type: "MiniMaxH3ImageToVideo",
     inputs: {
-      clip: [128, 0],
-      vae: [119, 0],
-      prompt: [1, 0],
-      width: [115, 0],
-      height: [115, 1],
-      length: [132, 1],
+      clip: ["128", 0],
+      vae: ["119", 0],
+      prompt: ["1", 0],
+      width: ["115", 0],
+      height: ["115", 1],
+      length: ["132", 1],
     },
   },
   "132": {
     class_type: "ComfyMathExpression",
     inputs: {
       expression: "max(5, round(a * 24)) + (5 - (max(5, round(a * 24)) % 17)) % 17",
-      "values.a": [133, 0],
+      "values.a": ["133", 0],
     },
   },
   "133": {
@@ -170,7 +170,7 @@ export const MINIMAX_H3_SLA_4STEP_WORKFLOW: Record<
     inputs: {
       shift_video: 12.0,
       shift_audio: 3.0,
-      model: [900, 0],
+      model: ["900", 0],
     },
   },
   "900": {
@@ -182,7 +182,7 @@ export const MINIMAX_H3_SLA_4STEP_WORKFLOW: Record<
       dense_last_steps: 0,
       protect_audio: true,
       enabled: true,
-      model: [127, 0],
+      model: ["127", 0],
     },
   },
 };

@@ -6,7 +6,7 @@ import os
 import time
 import hashlib
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from novelvideo.shared.failure_signals import with_upstream_status
 from novelvideo.config import (
@@ -560,6 +560,14 @@ def _scene_image_model(
         return SCENE_MASTER_IMAGE_MODEL
     if kind == "reverse_master" and SCENE_REVERSE_MASTER_IMAGE_MODEL:
         return SCENE_REVERSE_MASTER_IMAGE_MODEL
+    if provider == "comfyui":
+        # ComfyUI 直连按媒体模型 ID 找工作流路由。
+        from novelvideo.model_gateway_settings import (
+            resolve_comfyui_mapped_image_model,
+        )
+
+        mapped = resolve_comfyui_mapped_image_model(NEWAPI_IMAGE_MODEL)
+        return mapped or NEWAPI_IMAGE_MODEL
     if provider == "newapi":
         if kind in {"master", "reverse_master"}:
             return NEWAPI_NANOBANANA2_MODEL
@@ -661,6 +669,19 @@ async def generate_scene_reference_image(
     )
     provider = _scene_image_provider(kind, provider)
     selected_model = _scene_image_model(kind, provider, model)
+    if provider == "newapi":
+        # 图像模型若在「图片 / 视频 / 音频生成模型」里被映射到 ComfyUI 本地直连，
+        # 就切到直连。否则请求会被 NewAPI 原样转发给 ComfyUI 的
+        # /v1/images/generations —— 那个路径不存在（网关的 ComfyUI 适配器只挂在
+        # task 通道），结果是一句没有线索的 "do request failed"。
+        from novelvideo.model_gateway_settings import (
+            resolve_comfyui_mapped_image_model,
+        )
+
+        comfyui_model = resolve_comfyui_mapped_image_model(selected_model)
+        if comfyui_model:
+            provider = "comfyui"
+            selected_model = comfyui_model
     organization_egress = await _prepare_organization_image_egress(
         egress_context=egress_context,
         provider="newapi" if provider == "newapi" else provider,
@@ -675,6 +696,9 @@ async def generate_scene_reference_image(
         },
     )
     trace: dict[str, str] = {}
+    # newapi 分支用 walrus 往里写「文件是否已由网关直接落盘」，其它分支用不到。
+    # 先给个空 dict，收尾判断里那个 `provider == "newapi" and ...` 才能一直安全。
+    image_delivery_state: dict[str, Any] = {}
 
     if provider == "openai":
         api_key = OPENAI_API_KEY or ""
@@ -708,6 +732,41 @@ async def generate_scene_reference_image(
             before_delivery_copy=lambda: _archive_existing(output_path),
             read_copied_bytes=False,
         )
+    elif provider == "comfyui":
+        # 本机 ComfyUI 直连：不经过 NewAPI 网关（网关的 ComfyUI 适配器只挂在
+        # task 通道，图片端点会被原样转发并被 ComfyUI 拒为 405）。
+        from novelvideo.generators.comfyui_image import (
+            ComfyUiImageError,
+            comfyui_image_dimensions,
+            generate_comfyui_image,
+        )
+
+        width, height = comfyui_image_dimensions("16:9", "1K")
+        # 场景派生图（背面图 / 空间布局 / 派生场景 master）都只带 1 张
+        # master 参考图。直连把它上传成 LoadImage -> VAEEncode，走 img2img，
+        # 用同一张 VAE 保住与 master 的风格和光照一致性。
+        reference_bytes = references[0][1] if references else None
+        generate_kwargs: dict = {}
+        raw_denoise = (os.environ.get("SCENE_REFERENCE_COMFYUI_DENOISE") or "").strip()
+        if raw_denoise:
+            try:
+                # 上限由直连客户端 clamp，防止 turbo 模型被设成接近满去噪。
+                generate_kwargs["reference_denoise"] = float(raw_denoise)
+            except ValueError:
+                pass
+        try:
+            image_bytes = await generate_comfyui_image(
+                selected_model,
+                prompt,
+                width=width,
+                height=height,
+                reference_image=reference_bytes,
+                **generate_kwargs,
+            )
+        except ComfyUiImageError as exc:
+            raise with_upstream_status(RuntimeError(str(exc)), str(exc)) from exc
+        _text = ""
+        error = ""
     elif provider in {"huimeng", "huimengi"}:
         api_key = HUIMENGI_API_KEY or ""
         image_bytes, _text, error = await _call_huimeng_image_api(

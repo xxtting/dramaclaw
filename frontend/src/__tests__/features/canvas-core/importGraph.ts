@@ -98,5 +98,7 @@ export function importChain(graph: ImportGraph, file: string, srcRoot: string): 
     chain.unshift(current);
     current = graph.parent.get(current);
   }
-  return chain.map((item) => path.relative(srcRoot, item)).join(" -> ");
+  return chain
+    .map((item) => path.relative(srcRoot, item).split(path.sep).join("/"))
+    .join(" -> ");
 }

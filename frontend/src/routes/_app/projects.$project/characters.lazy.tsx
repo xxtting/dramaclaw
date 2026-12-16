@@ -12,12 +12,14 @@ import {
   ExternalLink,
   History,
   ImageIcon,
+  LayoutGrid,
   Loader2,
   Map,
   Mars,
   Mic2,
   Package,
   Pencil,
+  Play,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -83,6 +85,16 @@ import { NarratorVoicePanel } from "@/components/assets/narrator-voice-panel";
 import { ProjectStyleChip } from "@/components/assets/project-style-chip";
 import { ScenesPanel } from "@/components/assets/scenes-panel";
 import { PropsPanel } from "@/components/assets/props-panel";
+import { AssetAutoRunPanel } from "@/components/assets/asset-autorun-panel";
+import {
+  AUTO_EXTRACT_SECTION,
+  AUTO_GENERATE_SECTIONS,
+  AUTO_TURNAROUND_SECTION,
+  useAssetAutoGenerateStatus,
+  useStartAssetAutoGenerate,
+  type AutoGenerateSection,
+} from "@/lib/queries/asset-auto-generate";
+import { CharacterTurnaroundBlock } from "@/components/assets/character-turnaround-block";
 import { ViewportLazyImage } from "@/components/viewport-lazy-image";
 import { CopyAssetLinkButton } from "@/components/assets/copy-asset-link-button";
 import { LazyAssetBeatReferences } from "@/components/assets/asset-beat-references";
@@ -547,6 +559,7 @@ function CharactersPageHeader({
   buildCharactersCostDisplay,
   buildCharactersPromotion,
   onAdd,
+  onAutoRun,
   project,
   activeTab,
   setImageModel,
@@ -556,6 +569,7 @@ function CharactersPageHeader({
   buildCharactersCostDisplay?: string | null;
   buildCharactersPromotion?: CreditPromotionDisplay | null;
   onAdd: () => void;
+  onAutoRun: () => void;
   project: string;
   activeTab: AssetTab;
   setImageModel: (model: string) => void;
@@ -563,6 +577,88 @@ function CharactersPageHeader({
   const { t } = useTranslation();
   const isCharactersTab = activeTab === "characters";
   const [libraryOpen, setLibraryOpen] = useState(false);
+  // 版面级重新生成：每个版面独立运行，把该版面所有图片按当前配置重新出一遍，
+  // 完全不走一键续跑编排（不打开续跑面板、不占用项目级 run 状态）。
+  // i18n key 沿用 autoGenerate 历史命名，文案已改为「重新生成」。
+  const section: AutoGenerateSection | null =
+    activeTab === "voices" ? null : AUTO_GENERATE_SECTIONS[activeTab];
+  const startAutoGenerate = useStartAssetAutoGenerate(project);
+  const { data: generateState } = useAssetAutoGenerateStatus(project, section);
+  const { data: extractState } = useAssetAutoGenerateStatus(
+    project,
+    activeTab === "props" ? AUTO_EXTRACT_SECTION : null,
+  );
+  // 角色版面额外动作：一键四视图，只重刷四视图、不碰肖像，独立运行状态。
+  const { data: turnaroundState } = useAssetAutoGenerateStatus(
+    project,
+    isCharactersTab ? AUTO_TURNAROUND_SECTION : null,
+  );
+  const generateRunning =
+    generateState?.status === "running" || generateState?.status === "pending";
+  const extractRunning =
+    extractState?.status === "running" || extractState?.status === "pending";
+  const turnaroundRunning =
+    turnaroundState?.status === "running" ||
+    turnaroundState?.status === "pending";
+
+  // 运行结束时给一次独立反馈，不依赖续跑面板的状态轮询。
+  const prevGenerateStatus = useRef(generateState?.status);
+  useEffect(() => {
+    const prev = prevGenerateStatus.current;
+    const status = generateState?.status;
+    if (prev === "running" || prev === "pending") {
+      if (status === "completed") {
+        toast.success(t("characters.autoGenerate.toasts.completed"));
+      } else if (status === "failed") {
+        toast.error(t("characters.autoGenerate.toasts.failed"));
+      }
+    }
+    prevGenerateStatus.current = status;
+  }, [generateState?.status, t]);
+
+  const prevExtractStatus = useRef(extractState?.status);
+  useEffect(() => {
+    const prev = prevExtractStatus.current;
+    const status = extractState?.status;
+    if (prev === "running" || prev === "pending") {
+      if (status === "completed") {
+        toast.success(t("characters.autoExtractProps.toasts.completed"));
+      } else if (status === "failed") {
+        toast.error(t("characters.autoExtractProps.toasts.failed"));
+      }
+    }
+    prevExtractStatus.current = status;
+  }, [extractState?.status, t]);
+
+  const prevTurnaroundStatus = useRef(turnaroundState?.status);
+  useEffect(() => {
+    const prev = prevTurnaroundStatus.current;
+    const status = turnaroundState?.status;
+    if (prev === "running" || prev === "pending") {
+      if (status === "completed") {
+        toast.success(t("characters.autoTurnaround.toasts.completed"));
+      } else if (status === "failed") {
+        toast.error(t("characters.autoTurnaround.toasts.failed"));
+      }
+    }
+    prevTurnaroundStatus.current = status;
+  }, [turnaroundState?.status, t]);
+
+  const launchAutoGenerate = async (
+    target: AutoGenerateSection,
+    successKey: string,
+  ) => {
+    try {
+      const res = await startAutoGenerate.mutateAsync({ section: target });
+      if (res && "ok" in res && res.ok === false) {
+        toast.error(backendErrorResponseToastMessage(res, t));
+        return;
+      }
+      toast.success(t(successKey));
+    } catch (error) {
+      toast.error(String(error));
+    }
+  };
 
   return (
     <div className="flex shrink-0 flex-col gap-3 border-b border-border/30 bg-background px-9 py-5 lg:flex-row lg:items-center lg:justify-between">
@@ -595,6 +691,82 @@ function CharactersPageHeader({
       <AssetLibraryModal key={project} mode="manage" open={libraryOpen} project={project} onClose={() => setLibraryOpen(false)} />
       <div className="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end">
         <Button variant="outline" size="sm" className={SUBTLE_HEADER_ACTION_BUTTON_CLASS} onClick={() => setLibraryOpen(true)}>{t("canvas.assetLibrary.title")}</Button>
+        {/* 一键续跑跨角色/场景/道具三条链路，所以放在标签页之外，任何子页都能启动。 */}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onAutoRun}
+          className={SUBTLE_HEADER_ACTION_BUTTON_CLASS}
+        >
+          <Play className="size-3.5" />
+          {t("characters.autoRun.button")}
+        </Button>
+        {/* 版面级重新生成：独立运行，强制重刷当前版面的全部图片。 */}
+        {section && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={generateRunning || startAutoGenerate.isPending}
+            onClick={() =>
+              void launchAutoGenerate(
+                section,
+                "characters.autoGenerate.toasts.started",
+              )
+            }
+            className={SUBTLE_HEADER_ACTION_BUTTON_CLASS}
+          >
+            {generateRunning || startAutoGenerate.isPending ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="size-3.5" />
+            )}
+            {t("characters.autoGenerate.button")}
+          </Button>
+        )}
+        {/* 角色版面额外动作：一键四视图，只生成/重刷全部角色的四视图。 */}
+        {isCharactersTab && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={turnaroundRunning || startAutoGenerate.isPending}
+            onClick={() =>
+              void launchAutoGenerate(
+                AUTO_TURNAROUND_SECTION,
+                "characters.autoTurnaround.toasts.started",
+              )
+            }
+            className={SUBTLE_HEADER_ACTION_BUTTON_CLASS}
+          >
+            {turnaroundRunning || startAutoGenerate.isPending ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <LayoutGrid className="size-3.5" />
+            )}
+            {t("characters.autoTurnaround.button")}
+          </Button>
+        )}
+        {/* 道具版面：从剧本提取道具名称并生成视觉提示词，同样独立运行。 */}
+        {activeTab === "props" && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={extractRunning || startAutoGenerate.isPending}
+            onClick={() =>
+              void launchAutoGenerate(
+                AUTO_EXTRACT_SECTION,
+                "characters.autoExtractProps.toasts.started",
+              )
+            }
+            className={SUBTLE_HEADER_ACTION_BUTTON_CLASS}
+          >
+            {extractRunning || startAutoGenerate.isPending ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="size-3.5" />
+            )}
+            {t("characters.autoExtractProps.button")}
+          </Button>
+        )}
         {isCharactersTab && (
           <>
             <CharacterImageSourceSelect
@@ -2668,7 +2840,7 @@ function DetailPanel({
             onDeleted={onDeleted}
           />
           <div className="mt-5 grid grid-cols-1 gap-5 @[900px]:grid-cols-[180px_minmax(0,1fr)]">
-            <div className="w-full max-w-[180px] @[900px]:max-w-none">
+            <div className="w-full max-w-[180px] space-y-4 @[900px]:max-w-none">
               <PortraitBlock
                 character={character}
                 project={project}
@@ -2676,6 +2848,18 @@ function DetailPanel({
                 attemptCount={attemptCount}
                 onAttempt={onAttempt}
               />
+              {/* 四视图：一张图四个视角（全脸 + 正面全身 + 三分全身 + 背面全身），
+                  供后续视频生成当角色参照图。跟肖像同列，都是角色的视觉资产。 */}
+              <div>
+                <h3 className="mb-2 text-sm font-medium text-foreground">
+                  {t("characters.turnaround.title")}
+                </h3>
+                <CharacterTurnaroundBlock
+                  character={character}
+                  project={project}
+                  imageModel={imageModel}
+                />
+              </div>
             </div>
             <div className="min-w-0">
               <DetailsFormCard
@@ -3194,6 +3378,7 @@ function CharactersPageContent() {
   // loading 绑任务中心而不是组件本地 state：刷新后后台还在跑的提取任务仍能认出来。
   const buildActivity = useTaskActivity("build_characters", { episode: 0 });
   const [rebuildDialogOpen, setRebuildDialogOpen] = useState(false);
+  const [autoRunOpen, setAutoRunOpen] = useState(false);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [attempts, setAttempts] = useState<Record<string, number>>({});
   const ownerIndex = useIdentityOwnerIndex(project, charactersVisible);
@@ -3328,9 +3513,16 @@ function CharactersPageContent() {
         buildCharactersCostDisplay={buildCharactersCostDisplay}
         buildCharactersPromotion={buildCharactersCost.data?.data.promotion}
         onAdd={() => setAddDialogOpen(true)}
+        onAutoRun={() => setAutoRunOpen(true)}
         project={project}
         activeTab={assetTab}
         setImageModel={setImageModel}
+      />
+
+      <AssetAutoRunPanel
+        project={project}
+        open={autoRunOpen}
+        onOpenChange={setAutoRunOpen}
       />
 
       <AssetTabs value={assetTab} onChange={handleAssetTabChange} />

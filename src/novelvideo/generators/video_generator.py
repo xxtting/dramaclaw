@@ -5043,6 +5043,38 @@ def create_video_generator(
     backend_str = _coerce_video_backend_value(backend)
     newapi_model = parse_newapi_video_backend(backend_str)
     if newapi_model:
+        # CE 模式下，媒体模型映射到 provider=comfyui 的视频模型不走 NewAPI
+        # task 网关，直接提交本机 ComfyUI 渠道里保存的工作流路由。
+        local_comfyui = False
+        try:
+            from novelvideo.shared.runtime_env import is_ce_effective
+
+            if is_ce_effective():
+                from novelvideo.model_gateway_settings import (
+                    get_newapi_media_model_mappings,
+                )
+
+                mapping = get_newapi_media_model_mappings().get(newapi_model) or {}
+                local_comfyui = (
+                    mapping.get("provider") == "comfyui"
+                    and str(mapping.get("mediaType") or "video").strip().lower()
+                    == "video"
+                    and mapping.get("enabled") is not False
+                )
+        except (RuntimeError, ImportError):
+            pass
+        if local_comfyui:
+            if (
+                egress_context is not None
+                and egress_context.billing_principal.kind != "local"
+            ):
+                raise VideoEgressError("ORG_EGRESS_DENIED")
+            kwargs.pop("egress_context", None)
+            from novelvideo.generators.comfyui_local_video import (
+                LocalComfyUIVideoGenerator,
+            )
+
+            return LocalComfyUIVideoGenerator(model=newapi_model, **kwargs)
         return NewApiVideoGenerator(model=newapi_model, **kwargs)
 
     from novelvideo.generators.huimengi import parse_huimeng_video_backend

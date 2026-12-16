@@ -2396,6 +2396,105 @@
       "casualWear": "便装",
       "formalWear": "正装",
       "courtDress": "宫装"
+    },
+    "autoRun": {
+      "title": "一键续跑",
+      "button": "一键续跑",
+      "description": "按顺序自动补齐虾塘资产：提取角色并生成角色图片与四视图、构建场景并生成场景源图、按剧本获取道具并生成道具参考图。",
+      "optionsTitle": "本次要执行",
+      "options": {
+        "regenerateImages": "已有肖像的角色也重新生成",
+        "imageConcurrency": "角色图片并发",
+        "regenerateTurnarounds": "已有四视图的角色也重新生成"
+      },
+      "status": {
+        "idle": "未开始",
+        "pending": "排队中",
+        "running": "运行中",
+        "completed": "已完成",
+        "failed": "已失败",
+        "cancelled": "已取消"
+      },
+      "stepStatus": {
+        "pending": "待执行",
+        "running": "执行中",
+        "completed": "已完成",
+        "failed": "失败",
+        "skipped": "已跳过"
+      },
+      "steps": {
+        "characters": {
+          "title": "自动获取角色",
+          "hint": "从剧本与知识图谱提取角色"
+        },
+        "character_images": {
+          "title": "生成角色图片",
+          "hint": "为所有角色生成肖像"
+        },
+        "scenes": {
+          "title": "自动构建场景",
+          "hint": "补齐场景清单"
+        },
+        "props": {
+          "title": "根据剧本获取道具",
+          "hint": "逐集提取有情节意义的道具"
+        },
+        "character_turnarounds": {
+          "title": "生成角色四视图",
+          "hint": "四个视角，供视频生成参照"
+        },
+        "scene_images": {
+          "title": "生成场景源图",
+          "hint": "为所有场景生成 16:9 master 源图"
+        },
+        "prop_images": {
+          "title": "生成道具参考图",
+          "hint": "为所有道具生成三视图参考图"
+        }
+      },
+      "actions": {
+        "start": "开始续跑",
+        "rerun": "重新续跑",
+        "cancel": "取消",
+        "close": "关闭",
+        "hide": "隐藏进度"
+      },
+      "toasts": {
+        "started": "续跑任务已启动",
+        "cancelling": "将在当前步骤完成后停止"
+      }
+    },
+    "turnaround": {
+      "title": "角色四视图",
+      "generate": "生成四视图",
+      "regenerate": "重新生成四视图",
+      "generating": "四视图生成中",
+      "hint": "一张图含全脸特写、正面全身、45° 三分全身与背面全身，可直接作为后续视频生成的角色参照图。",
+      "needsPortrait": "需要先生成角色的面部特写（Portrait），四视图以它作为身份锚点。"
+    },
+    "autoGenerate": {
+      "button": "重新生成",
+      "toasts": {
+        "started": "已开始重新生成当前版面的全部图片",
+        "completed": "当前版面图片已全部重新生成完成",
+        "failed": "当前版面重新生成失败，请查看任务中心"
+      }
+    },
+    "autoExtractProps": {
+      "button": "自动提取",
+      "toasts": {
+        "started": "已从剧本提取道具并生成提示词",
+        "completed": "道具已提取并生成提示词",
+        "failed": "道具自动提取失败，请查看任务中心"
+      }
+    },
+    "autoTurnaround": {
+      "button": "一键四视图",
+      "toasts": {
+        "started": "已开始生成/重新生成全部角色四视图",
+        "completed": "全部角色四视图已生成/重新生成完成",
+        "failed": "四视图生成失败，请查看任务中心"
+      }
     }
   },
   "auth": {
@@ -8482,7 +8581,7 @@
           "newapi": "来源：NewAPI 渠道",
           "upstream": "来源：上游直连",
           "none": "尚未获取模型列表"
-          },
+        },
         "errors": {
           "timeout": "拉取超时，请检查渠道地址与网络",
           "unauthorized": "上游拒绝了 API Key",
@@ -8492,7 +8591,7 @@
           "gateway_error": "上游返回了错误",
           "invalid_response": "上游返回的数据格式不对",
           "gateway_failed": "未能从 NewAPI 渠道获取模型列表"
-          },
+        },
         "syncFirst": "请先同步渠道的 Key 和 Base URL，再获取模型列表。"
       },
       "featureModels": {

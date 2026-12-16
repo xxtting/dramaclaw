@@ -2396,6 +2396,105 @@
       "casualWear": "ပုံမှန်ဝတ်စုံ",
       "formalWear": "တရားဝင်ဝတ်စုံ",
       "courtDress": "နန်းတော်ဝတ်စုံ"
+    },
+    "autoRun": {
+      "title": "Satu klik sambung semula",
+      "button": "Satu klik sambung semula",
+      "description": "Isi aset secara berurutan: ambil watak dan jana potret/empat pandangan, bina adegan dan jana imej adegan, kemudian ekstrak prop daripada skrip dan jana rujukan prop.",
+      "optionsTitle": "Langkah yang akan dijalankan",
+      "options": {
+        "regenerateImages": "Jana semula potret yang sedia ada",
+        "imageConcurrency": "Gambar serentak",
+        "regenerateTurnarounds": "Jana semula pusing yang sudah ada"
+      },
+      "status": {
+        "idle": "Belum bermula",
+        "pending": "Dalam barisan",
+        "running": "Berjalan",
+        "completed": "Selesai",
+        "failed": "Gagal",
+        "cancelled": "Dibatalkan"
+      },
+      "stepStatus": {
+        "pending": "Menunggu",
+        "running": "Berjalan",
+        "completed": "Selesai",
+        "failed": "Gagal",
+        "skipped": "Dilangkau"
+      },
+      "steps": {
+        "characters": {
+          "title": "Dapatkan watak",
+          "hint": "Ekstrak watak daripada skrip dan graf"
+        },
+        "character_images": {
+          "title": "Jana gambar watak",
+          "hint": "Cipta potret untuk setiap watak"
+        },
+        "scenes": {
+          "title": "Bina adegan",
+          "hint": "Lengkapkan senarai adegan"
+        },
+        "props": {
+          "title": "Dapatkan props daripada skrip",
+          "hint": "Ekstrak props bermakna episod demi episod"
+        },
+        "character_turnarounds": {
+          "title": "Jana pusing pelbagai sudut watak",
+          "hint": "Empat paparan untuk rujukan video"
+        },
+        "scene_images": {
+          "title": "Jana imej adegan",
+          "hint": "Hasilkan imej master 16:9 untuk setiap adegan"
+        },
+        "prop_images": {
+          "title": "Jana imej prop",
+          "hint": "Hasilkan helaian rujukan tiga pandangan untuk setiap prop"
+        }
+      },
+      "actions": {
+        "start": "Mula",
+        "rerun": "Jalankan semula",
+        "cancel": "Batal",
+        "close": "Tutup",
+        "hide": "Sembunyikan kemajuan"
+      },
+      "toasts": {
+        "started": "Sambungan semula bermula",
+        "cancelling": "Ia akan berhenti selepas langkah semasa selesai"
+      }
+    },
+    "turnaround": {
+      "title": "Pusing pelbagai sudut watak",
+      "generate": "Jana pusing pelbagai sudut",
+      "regenerate": "Jana semula pusing pelbagai sudut",
+      "generating": "Sedang menjana pusing pelbagai sudut",
+      "hint": "Satu helaian mengandungi close-up muka, badan penuh hadapan, badan 3/4 (45°) dan pandangan belakang — boleh terus menjadi rujukan watak untuk penjanaan video.",
+      "needsPortrait": "Jana potret watak dahulu; pusing pelbagai sudut menggunakannya sebagai penanda identiti."
+    },
+    "autoGenerate": {
+      "button": "ပြန်လည် ထုတ်လုပ်ရန်",
+      "toasts": {
+        "started": "ဤကဏ္ဍရှိ ပုံအားလုံးကို ပြန်လည် ထုတ်လုပ်နေပါပြီ",
+        "completed": "ဤကဏ္ဍရှိ ပုံအားလုံးကို ပြန်လည် ထုတ်လုပ်ပြီးပါပြီ",
+        "failed": "ပြန်လည် ထုတ်လုပ်မှု မအောင်မြင်ပါ၊ လုပ်ငန်းစင်တာကို စစ်ဆေးပါ"
+      }
+    },
+    "autoExtractProps": {
+      "button": "Ekstrak auto",
+      "toasts": {
+        "started": "Mengekstrak prop daripada skrip dan menjana prompt",
+        "completed": "ပစ္စည်းများ ထုတ်ယူပြီး prompt များ ဖန်တီးပြီးပါပြီ",
+        "failed": "ပစ္စည်း အလိုအလျောက် ထုတ်ယူမှု မအောင်မြင်ပါ"
+      }
+    },
+    "autoTurnaround": {
+      "button": "လေးမြင်ကွင်း အားလုံး",
+      "toasts": {
+        "started": "ဇာတ်ကောင်အားလုံးအတွက် လေးမြင်ကွင်းပုံများ ထုတ်လုပ်/ပြန်လည်ထုတ်လုပ်နေပါပြီ",
+        "completed": "ဇာတ်ကောင်အားလုံးအတွက် လေးမြင်ကွင်းပုံများ ပြီးပါပြီ",
+        "failed": "လေးမြင်ကွင်းပုံ ထုတ်လုပ်မှု မအောင်မြင်ပါ၊ လုပ်ငန်းစင်တာကို စစ်ဆေးပါ"
+      }
     }
   },
   "auth": {
@@ -8482,7 +8581,7 @@
           "newapi": "ရင်းမြစ်: NewAPI channel",
           "upstream": "ရင်းမြစ်: တိုက်ရိုက် upstream",
           "none": "မော်ဒယ်စာရင်း မဆွယ်ရသေးပါ"
-          },
+        },
         "errors": {
           "timeout": "အချိန်ကုန်သွားပါသည်။ လိုင်းလိုက်နှင့် ကွန်ကလောက်ကို စစ်ပါ။",
           "unauthorized": "upstream က API key ကို ငြင်းပယ်ပါသည်။",
@@ -8492,7 +8591,7 @@
           "gateway_error": "upstream က အမှားဖြစ်စေခဲ့သည်။",
           "invalid_response": "upstream အဖြေပုံစံ မမှန်ကန်ပါ။",
           "gateway_failed": "NewAPI channel မှ မော်ဒယ်များ မဆွယ်နိုင်ပါ။"
-          },
+        },
         "syncFirst": "မော်ဒယ်များ ဆွဲယူမီ ချန်နယ် key နှင့် Base URL ကို အရင်စင့်ခ်လုပ်ပါ။"
       },
       "featureModels": {

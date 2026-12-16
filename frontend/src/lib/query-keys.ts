@@ -82,6 +82,9 @@ export const queryKeys = {
     ["projects", p, "scenes", name, "director-stage-manifest"] as const,
   props: (p: string) => ["projects", p, "props"] as const,
   prop: (p: string, name: string) => ["projects", p, "props", name] as const,
+  assetAutoRun: (p: string) => ["projects", p, "assets", "auto-run"] as const,
+  assetAutoGenerate: (p: string, section: string) =>
+    ["projects", p, "assets", "auto-generate", section] as const,
   episodes: (p: string) => ["projects", p, "episodes"] as const,
   episode: (p: string, ep: number) =>
     ["projects", p, "episodes", ep] as const,

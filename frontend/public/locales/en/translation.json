@@ -2396,6 +2396,105 @@
       "casualWear": "Casual wear",
       "formalWear": "Formal wear",
       "courtDress": "Court dress"
+    },
+    "autoRun": {
+      "title": "One-click resume",
+      "button": "One-click resume",
+      "description": "Fill the pond assets in order: fetch characters and generate portraits/turnarounds, build scenes and generate scene images, then extract props from the script and generate prop references.",
+      "optionsTitle": "Steps to run",
+      "options": {
+        "regenerateImages": "Regenerate portraits that already exist",
+        "imageConcurrency": "Portrait concurrency",
+        "regenerateTurnarounds": "Regenerate turnarounds that already exist"
+      },
+      "status": {
+        "idle": "Not started",
+        "pending": "Queued",
+        "running": "Running",
+        "completed": "Completed",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      },
+      "stepStatus": {
+        "pending": "Waiting",
+        "running": "Running",
+        "completed": "Done",
+        "failed": "Failed",
+        "skipped": "Skipped"
+      },
+      "steps": {
+        "characters": {
+          "title": "Fetch characters",
+          "hint": "Extract characters from script and graph"
+        },
+        "character_images": {
+          "title": "Generate character images",
+          "hint": "Create a portrait for every character"
+        },
+        "scenes": {
+          "title": "Build scenes",
+          "hint": "Complete the scene catalogue"
+        },
+        "props": {
+          "title": "Fetch props from script",
+          "hint": "Extract story-bearing props episode by episode"
+        },
+        "character_turnarounds": {
+          "title": "Generate character turnarounds",
+          "hint": "Four views for video references"
+        },
+        "scene_images": {
+          "title": "Generate scene images",
+          "hint": "Create a 16:9 master reference for every scene"
+        },
+        "prop_images": {
+          "title": "Generate prop images",
+          "hint": "Create a three-view reference sheet for every prop"
+        }
+      },
+      "actions": {
+        "start": "Start",
+        "rerun": "Run again",
+        "cancel": "Cancel",
+        "close": "Close",
+        "hide": "Hide progress"
+      },
+      "toasts": {
+        "started": "Resume run started",
+        "cancelling": "It will stop after the current step finishes"
+      }
+    },
+    "turnaround": {
+      "title": "Character turnaround",
+      "generate": "Generate turnaround",
+      "regenerate": "Regenerate turnaround",
+      "generating": "Generating turnaround",
+      "hint": "One sheet with a face close-up, front full body, 45° three-quarter body and back view — usable directly as a character reference for video generation.",
+      "needsPortrait": "Generate the character's portrait first; the turnaround uses it as the identity anchor."
+    },
+    "autoGenerate": {
+      "button": "Regenerate",
+      "toasts": {
+        "started": "Started regenerating all images in this section",
+        "completed": "All images in this section have been regenerated",
+        "failed": "Regeneration failed, check the task center"
+      }
+    },
+    "autoExtractProps": {
+      "button": "Auto-extract",
+      "toasts": {
+        "started": "Extracting props from the script and generating prompts",
+        "completed": "Props extracted with prompts generated",
+        "failed": "Prop auto-extract failed, check the task center"
+      }
+    },
+    "autoTurnaround": {
+      "button": "All turnarounds",
+      "toasts": {
+        "started": "Started generating / regenerating turnarounds for all characters",
+        "completed": "Turnarounds for all characters are ready",
+        "failed": "Turnaround generation failed, check the task center"
+      }
     }
   },
   "auth": {
@@ -8482,7 +8581,7 @@
           "newapi": "Source: NewAPI channel",
           "upstream": "Source: direct upstream",
           "none": "No model list loaded yet"
-          },
+        },
         "errors": {
           "timeout": "Timed out; check the channel address and network",
           "unauthorized": "The upstream rejected the API key",
@@ -8492,7 +8591,7 @@
           "gateway_error": "The upstream returned an error",
           "invalid_response": "The upstream returned an unexpected payload",
           "gateway_failed": "Could not load models from the NewAPI channel"
-          },
+        },
         "syncFirst": "Sync the channel key and Base URL before fetching models."
       },
       "featureModels": {

@@ -2396,6 +2396,105 @@
       "casualWear": "Vestuário casual",
       "formalWear": "Vestuário formal",
       "courtDress": "Traje de corte"
+    },
+    "autoRun": {
+      "title": "Continuar com um clique",
+      "button": "Continuar com um clique",
+      "description": "Preencha os ativos em ordem: obtenha personagens e gere retratos/quatro vistas, construa cenários e gere imagens de cenários, extraia props do roteiro e gere referências de props.",
+      "optionsTitle": "Etapas a executar",
+      "options": {
+        "regenerateImages": "Regerar retratos que já existem",
+        "imageConcurrency": "Concorrência de imagens",
+        "regenerateTurnarounds": "Regerar turnarounds que já existem"
+      },
+      "status": {
+        "idle": "Não iniciado",
+        "pending": "Na fila",
+        "running": "Executando",
+        "completed": "Concluído",
+        "failed": "Falhou",
+        "cancelled": "Cancelado"
+      },
+      "stepStatus": {
+        "pending": "Aguardando",
+        "running": "Executando",
+        "completed": "Concluído",
+        "failed": "Falhou",
+        "skipped": "Ignorada"
+      },
+      "steps": {
+        "characters": {
+          "title": "Obter personagens",
+          "hint": "Extrair personagens do roteiro e do grafo"
+        },
+        "character_images": {
+          "title": "Gerar imagens dos personagens",
+          "hint": "Criar um retrato para cada personagem"
+        },
+        "scenes": {
+          "title": "Construir cenários",
+          "hint": "Completar o catálogo de cenários"
+        },
+        "props": {
+          "title": "Obter adereços do roteiro",
+          "hint": "Extrair adereços relevantes por episódio"
+        },
+        "character_turnarounds": {
+          "title": "Gerar turnarounds dos personagens",
+          "hint": "Quatro vistas para referência de vídeo"
+        },
+        "scene_images": {
+          "title": "Gerar imagens de cenários",
+          "hint": "Criar uma imagem master 16:9 para cada cenário"
+        },
+        "prop_images": {
+          "title": "Gerar imagens de props",
+          "hint": "Criar uma folha de referência de três vistas para cada prop"
+        }
+      },
+      "actions": {
+        "start": "Iniciar",
+        "rerun": "Executar novamente",
+        "cancel": "Cancelar",
+        "close": "Fechar",
+        "hide": "Ocultar progresso"
+      },
+      "toasts": {
+        "started": "Execução iniciada",
+        "cancelling": "Vai parar após a etapa atual"
+      }
+    },
+    "turnaround": {
+      "title": "Turnaround do personagem",
+      "generate": "Gerar turnaround",
+      "regenerate": "Regerar turnaround",
+      "generating": "Gerando turnaround",
+      "hint": "Uma folha com close do rosto, corpo de frente, corpo em três quartos (45°) e vista de costas — usa direto como referência de personagem na geração de vídeo.",
+      "needsPortrait": "Gere antes o retrato do personagem; o turnaround usa essa imagem como âncora de identidade."
+    },
+    "autoGenerate": {
+      "button": "Regenerar",
+      "toasts": {
+        "started": "Iniciada a regeneração de todas as imagens desta seção",
+        "completed": "Todas as imagens desta seção foram regeneradas",
+        "failed": "A regeneração falhou, verifique a central de tarefas"
+      }
+    },
+    "autoExtractProps": {
+      "button": "Extrair automaticamente",
+      "toasts": {
+        "started": "Extraindo props do roteiro e gerando prompts",
+        "completed": "Props extraídos e prompts gerados",
+        "failed": "A extração automática de props falhou"
+      }
+    },
+    "autoTurnaround": {
+      "button": "Todos os turnarounds",
+      "toasts": {
+        "started": "Iniciada a geração / regeneração de turnarounds de todos os personagens",
+        "completed": "Os turnarounds de todos os personagens estão prontos",
+        "failed": "A geração de turnarounds falhou, verifique a central de tarefas"
+      }
     }
   },
   "auth": {
@@ -8606,7 +8705,7 @@
           "newapi": "Origem: canal NewAPI",
           "upstream": "Origem: upstream direto",
           "none": "Ainda não foi obtida nenhuma lista de modelos"
-          },
+        },
         "errors": {
           "timeout": "Tempo esgotado; verifique o endereço do canal e a rede",
           "unauthorized": "O upstream rejeitou a API key",
@@ -8616,7 +8715,7 @@
           "gateway_error": "O upstream devolveu um erro",
           "invalid_response": "O upstream devolveu um formato inesperado",
           "gateway_failed": "Não foi possível obter modelos do canal NewAPI"
-          },
+        },
         "syncFirst": "Sincronize a chave do canal e o URL base antes de obter os modelos."
       },
       "featureModels": {

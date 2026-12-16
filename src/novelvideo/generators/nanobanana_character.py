@@ -1043,13 +1043,24 @@ A second reference image is provided showing the target costume/clothing.
             project_dir=project_dir or None,
             state_dir=state_dir or None,
         )
+        # ComfyUI 直连的四视图是纯文生图，没有真实参考图可锚定；长模板
+        # （写实风 4k+ 字符）会把人物参数挤到 2000+ 字符之后，模板里密集的
+        # "reference image / IDENTITY LOCKING" 指令又让模型优先去找一个不存在
+        # 的锚点脸，结果所有角色都出同一张默认男主形象（实机：陆星出男主）。
+        # 把人物参数前置为最高优先级规格即可恢复正确身份，实机 A/B 验证过。
+        identity_spec_block = ""
+        if self.provider == "comfyui" and character_prompt.strip():
+            identity_spec_block = (
+                "CHARACTER SPEC (HIGHEST PRIORITY - the person MUST match these parameters):\n"
+                f"{character_prompt.strip()}\n\n"
+            )
         if family == "animation":
             medium = self._animation_medium_phrase(
                 style_name,
                 project_dir=project_dir,
                 state_dir=state_dir,
             )
-            prompt = f"""Animated character turnaround / identity sheet. Neutral presentation setup.
+            prompt = f"""{identity_spec_block}Animated character turnaround / identity sheet. Neutral presentation setup.
 PLAIN SOLID WHITE or LIGHT GRAY background ONLY — no environment, no scenery, no props. {style_keywords}
 
 Using the reference image as IDENTITY ANCHOR for {character_tag} ({character_name}),
@@ -1090,7 +1101,7 @@ STRICT REQUIREMENTS (MUST AVOID):
 """
             return prompt.strip()
 
-        prompt = f"""Character identity reference sheet. Neutral studio setup.
+        prompt = f"""{identity_spec_block}Character identity reference sheet. Neutral studio setup.
 PLAIN SOLID WHITE or LIGHT GRAY background ONLY — no environment, no scenery, no props. {style_keywords}
 
 Using the reference image as IDENTITY ANCHOR for {character_tag} ({character_name}),
@@ -1278,6 +1289,27 @@ STRICT REQUIREMENTS (MUST AVOID):
                 if not image_bytes and error_detail:
                     print(f"[NanoBanana Character] DramaClawAPI 失败详情: {error_detail}")
                     raise with_upstream_status(RuntimeError(str(error_detail)), error_detail)
+            elif self.provider == "comfyui":
+                # 本机 ComfyUI 直连。图片端点不能经 NewAPI：网关的 ComfyUI
+                # 适配器只挂在 task 通道，走 /v1/images/generations 会被原样
+                # 转发给 ComfyUI 实例并被拒为 405。
+                from novelvideo.generators.comfyui_image import (
+                    comfyui_image_dimensions,
+                    generate_comfyui_image,
+                )
+
+                width, height = comfyui_image_dimensions(aspect_ratio, image_size)
+                print(
+                    f"[NanoBanana Character] 调用本机 ComfyUI ({self.model}) 生成图像 "
+                    f"({width}x{height})..."
+                )
+                image_bytes = await generate_comfyui_image(
+                    self.model,
+                    prompt,
+                    width=width,
+                    height=height,
+                    base_url=self.base_url,
+                )
             else:
                 # Google 直连模式
                 from google.genai import types
@@ -1548,6 +1580,32 @@ STRICT REQUIREMENTS (MUST AVOID):
                 if not image_bytes and error_detail:
                     print(f"[NanoBanana Character] DramaClawAPI 失败详情: {error_detail}")
                     raise with_upstream_status(RuntimeError(str(error_detail)), error_detail)
+            elif self.provider == "comfyui":
+                # 本机 ComfyUI 直连。图片端点不能经 NewAPI：网关的 ComfyUI
+                # 适配器只挂在 task 通道，走 /v1/images/generations 会被原样
+                # 转发给 ComfyUI 实例并被拒为 405。
+                from novelvideo.generators.comfyui_image import (
+                    comfyui_image_dimensions,
+                    generate_comfyui_image,
+                )
+
+                width, height = comfyui_image_dimensions(aspect_ratio, image_size)
+                print(
+                    f"[NanoBanana Character] 调用本机 ComfyUI ({self.model}) 生成图像 "
+                    f"({width}x{height})..."
+                )
+                image_bytes = await generate_comfyui_image(
+                    self.model,
+                    prompt,
+                    width=width,
+                    height=height,
+                    base_url=self.base_url,
+                    # 四视图刻意不走 img2img：Portrait 是竖版面部特写，
+                    # 会被 _fit_reference_image 拉伸成 16:9 后编码成 latent，
+                    # 8 步蒸馏模型在 0.85 去噪下无法把它重构成 4 个全身
+                    # 面板，结果只剩一张大脸（实机验证过）。身份靠人物参数
+                    # 文字 + 每次随机的 seed 区分，见 generate_comfyui_image。
+                )
             else:
                 # Google 直连模式
                 from google.genai import types

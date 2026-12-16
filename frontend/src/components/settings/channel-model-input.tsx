@@ -225,7 +225,7 @@ export function ChannelModelInput(props: ChannelModelInputProps) {
 
 export function ChannelModelsButton(props: ChannelModelsInput & { disabled?: boolean }) {
   const { t } = useTranslation();
-  const { models, canFetch, isFetching, fetchAll, errorCode } = useModelSources(props);
+  const { models, canFetch, isFetching, hasFetched, fetchAll, errorCode } = useModelSources(props);
   return (
     <div className="min-w-0">
       <Button
@@ -239,7 +239,7 @@ export function ChannelModelsButton(props: ChannelModelsInput & { disabled?: boo
       >
         {isFetching ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
         {t("settings.modelConfig.channelModels.fetch")}
-        {models.length > 0 ? ` (${models.length})` : ""}
+        {hasFetched ? ` (${models.length})` : ""}
       </Button>
       {errorCode ? (
         <p role="alert" className="mt-1 max-w-56 text-[11px] text-destructive">

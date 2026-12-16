@@ -126,6 +126,10 @@ vi.mock("@/lib/queries/asset-references", () => ({
 }));
 
 vi.mock("@/lib/queries/characters", () => ({
+  useGenerateTurnaroundAsync: () => ({
+    isPending: false,
+    mutateAsync: vi.fn().mockResolvedValue({ ok: true }),
+  }),
   useCharacters: () => ({
     isLoading: false,
     data: {

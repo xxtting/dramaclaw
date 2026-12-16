@@ -77,10 +77,12 @@ from novelvideo.utils.path_resolver import (
     compute_identity_path,
     compute_identity_costume_path,
     compute_identity_portrait_path,
+    compute_turnaround_path,
     canonical_portrait_path,
     canonical_identity_path,
     canonical_identity_costume_path,
     canonical_identity_portrait_path,
+    canonical_turnaround_path,
 )
 from novelvideo.utils.static_urls import project_static_url
 from novelvideo.utils.async_ops import metadata_io_limiter
@@ -822,6 +824,26 @@ async def list_characters(
                 if str(getattr(ident, "identity_id", "") or "")
             ],
         }
+        # 四视图是角色级资产：一张图里有四个视角，供后续视频生成当参照图。
+        canonical_turnaround = canonical_turnaround_path(project_dir, c.name)
+        item["turnaround_path"] = (
+            str(canonical_turnaround)
+            if summary
+            else compute_turnaround_path(project_dir, c.name)
+        )
+        item["turnaround_url"] = (
+            _convention_asset_url(
+                ctx,
+                project_dir,
+                canonical_turnaround,
+                version=getattr(c, "updated_at", "") or "",
+                project_id=project,
+            )
+            if summary
+            else _asset_url(ctx, project_dir, item["turnaround_path"])
+            if item["turnaround_path"]
+            else ""
+        )
         item.update(
             _character_asset_links(
                 project=asset_project,
@@ -1964,6 +1986,80 @@ async def generate_single_portrait(
     portrait_url = _asset_url(ctx, project_dir, final_path)
 
     return {"ok": True, "data": {"portrait_url": portrait_url}}
+
+
+@router.post("/projects/{project}/characters/{name}/turnaround-async")
+async def generate_character_turnaround_async(
+    project: str,
+    name: str,
+    body: PortraitGenRequest = PortraitGenRequest(),
+    user: dict = Depends(get_api_user),
+):
+    """启动单个角色四视图（turnaround）的后台任务。
+
+    四视图是一张「全脸特写 + 正面全身 + 45° 三分全身 + 背面全身」的
+    reference sheet，用作后续视频生成的角色参照图。
+    """
+    logger.info(
+        "[%s] generate_character_turnaround_async: %s, model=%s",
+        project,
+        name,
+        body.model,
+    )
+    ctx, username, project_name, project_dir, _output_dir, store = (
+        await _resolve_character_project(project, user)
+    )
+
+    character = store.get_character(name)
+    if character is None:
+        return {"ok": False, "error": f"Character '{name}' not found"}
+
+    # 四视图要拿 Portrait 当身份锚点。没有锚点就直接拒绝，而不是排一个
+    # 注定失败的队——用户看到的是"先生成肖像"，比看到任务失败要清楚。
+    if not compute_portrait_path(project_dir, name):
+        return {
+            "ok": False,
+            "error": f"请先为角色「{name}」生成 Portrait（面部特写），四视图需要它作为身份锚点",
+        }
+
+    config = load_project_config(username, project_name)
+    scope = f"character:{name}:turnaround"
+    style = body.style or config.get("visual_style", "chinese_period_drama")
+    model = _resolve_character_image_model(username, project_name, body.model)
+    billing = _character_image_billing_metadata(model, image_role="character")
+    if ctx is not None:
+        queued = await get_task_backend().enqueue_project_task(
+            ctx,
+            product_surface="mainline",
+            task_type="character_turnaround",
+            queue_kind="default",
+            episode=0,
+            scope=scope,
+            payload={
+                "mode": "turnaround",
+                "task_type": "character_turnaround",
+                "character_name": name,
+                "style": style,
+                "model": model,
+                "scope": scope,
+                "output_dir": str(project_dir),
+                "billing": billing,
+            },
+        )
+        return {
+            "ok": True,
+            "task_type": "character_turnaround",
+            "scope": scope,
+            "task_id": queued.task_state.task_id,
+            "task_key": project_task_state_key(
+                "character_turnaround", ctx.project_id, 0, scope=scope
+            ),
+            "backend": queued.backend,
+            "queue": queued.queue,
+            "message": f"四视图生成任务已进入队列: {name}",
+        }
+
+    return {"ok": False, "error": "四视图生成需要 project context"}
 
 
 @router.post("/projects/{project}/characters/{name}/portrait/upload")

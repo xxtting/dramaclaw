@@ -46,6 +46,8 @@ except Exception:
     pass
 
 from novelvideo.api.routes import (  # noqa: E402
+    asset_auto_generate,
+    asset_autorun,
     assets,
     auth,
     characters,
@@ -124,6 +126,8 @@ api_router.include_router(ingest.router, tags=["ingest"])
 api_router.include_router(interactive_stories.router)
 api_router.include_router(story_publications.router)
 api_router.include_router(characters.router, tags=["characters"])
+api_router.include_router(asset_autorun.router, tags=["asset-autorun"])
+api_router.include_router(asset_auto_generate.router, tags=["asset-auto-generate"])
 api_router.include_router(assets.router, tags=["assets"])
 api_router.include_router(scenes.router, tags=["scenes"])
 api_router.include_router(props.router, tags=["props"])

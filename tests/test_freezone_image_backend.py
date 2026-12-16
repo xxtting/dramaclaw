@@ -8614,6 +8614,14 @@ async def test_freezone_image_models_returns_selection_keys(
             "api_model": "newapi_nanobanana2",
             "label": "LingShan-NB-2",
         },
+        {
+            "id": "comfyui_local_image",
+            "providerId": "comfyui",
+            "provider": "comfyui",
+            "apiModel": "comfyui_local_image",
+            "api_model": "comfyui_local_image",
+            "label": "ComfyUI 本地出图 · LingShan-G2",
+        },
     ]
 
 

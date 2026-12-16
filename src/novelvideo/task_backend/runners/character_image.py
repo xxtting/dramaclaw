@@ -33,6 +33,54 @@ def _safe_asset_name(name: str) -> str:
     return re.sub(r'[/\\:*?"<>|]', "_", str(name or "").strip()) or "untitled"
 
 
+# 人物参数里性别/年龄段存的是枚举原值（男/女、child/youth/middle/elder）。
+# 图像模型对中英双写的自然语言更稳，出提示词时补一层可读标签。
+_GENDER_LABELS = {
+    "男": "男性 (male)",
+    "女": "女性 (female)",
+    "male": "男性 (male)",
+    "female": "女性 (female)",
+}
+_AGE_GROUP_LABELS = {
+    "child": "儿童 (child)",
+    "youth": "青年 (young adult)",
+    "middle": "中年 (middle-aged)",
+    "elder": "老年 (elderly)",
+}
+
+
+def _build_turnaround_prompt(character) -> str:
+    """把角色「人物参数」拼成四视图的总提示词。
+
+    四视图是角色级资产，外貌描述必须来自角色档案本身的人物参数，而不是
+    某个 identity 的服装描述，也不是角色级的默认服装字段：
+    性别 + 年龄段 + 身形 + 描述 + 面部提示词，按这个顺序拼接，缺失的字段跳过。
+    """
+
+    def field(name: str) -> str:
+        return str(getattr(character, name, "") or "").strip()
+
+    lines: list[str] = []
+    gender = field("gender")
+    if gender:
+        lines.append(f"性别/Gender: {_GENDER_LABELS.get(gender.lower(), gender)}")
+    age_group = field("age_group")
+    if age_group:
+        lines.append(
+            f"年龄段/Age group: {_AGE_GROUP_LABELS.get(age_group.lower(), age_group)}"
+        )
+    body_type = field("body_type")
+    if body_type:
+        lines.append(f"身形/Body build: {body_type}")
+    description = field("description")
+    if description:
+        lines.append(f"角色描述/Description: {description}")
+    face_prompt = field("face_prompt")
+    if face_prompt:
+        lines.append(f"面部特征/Face: {face_prompt}")
+    return "\n".join(lines)
+
+
 def _strip_known_style_prefix(prompt: str) -> str:
     text = str(prompt or "").strip()
     prefixes = [
@@ -188,9 +236,22 @@ async def _run_character_image(
                 update=update,
                 egress_context=egress_context,
             )
+        elif mode == "turnaround":
+            output_path = await _generate_character_turnaround(
+                character=character,
+                ethnicity=ethnicity,
+                state_dir=str(ctx.state_dir),
+                output_dir=output_dir,
+                style=style,
+                model=model,
+                task_type=task_type,
+                scope=str(scope or ""),
+                update=update,
+                egress_context=egress_context,
+            )
         else:
             raise RuntimeError(f"未知角色图像生成模式: {mode}")
-        if mode == "portrait":
+        if mode in {"portrait", "turnaround"}:
             await store.sqlite_store.touch_character_asset(character.name)
         return {
             "mode": mode,
@@ -404,5 +465,86 @@ async def _generate_identity_image(
         temp_body_path.unlink(missing_ok=True)
 
 
+async def _generate_character_turnaround(
+    *,
+    character,
+    ethnicity: str,
+    state_dir: str,
+    output_dir: Path,
+    style: str,
+    model: str,
+    task_type: str,
+    scope: str,
+    update,
+    egress_context: TrustedEgressContext | None = None,
+) -> Path:
+    """生成角色四视图 reference sheet。
+
+    四视图 = 全脸特写 + 正面全身 + 45° 三分全身 + 背面全身，一张图里四个
+    视角。它是角色级资产（不像身份图那样绑在某个年龄段/造型上），视频生成
+    拿它当参照图时，模型能同时看到正面、侧面和背面，比单张面部特写稳得多。
+
+    复用 identity_image 那条 4 面板 prompt 构造 —— 那套 prompt 本来就是
+    按「四面板 reference sheet」写的，只是过去只挂在 identity 上。
+    """
+    from novelvideo.generators import generate_identity_image_unified
+    from novelvideo.utils.path_resolver import (
+        canonical_turnaround_path,
+        compute_portrait_path,
+    )
+
+    # 身份锚点：角色的正面基准图。没有它就没法锁脸，必须先有 portrait。
+    reference_image_path = compute_portrait_path(output_dir, character.name)
+    if not reference_image_path:
+        raise RuntimeError(f"请先为角色「{character.name}」生成 Portrait（面部特写）")
+
+    # 总提示词只读角色档案的人物参数：性别 + 年龄段 + 身形 + 描述 + 面部提示词。
+    # 过去这里还掺了 appearance_details（角色级默认服装），而那个字段在界面上
+    # 根本没有编辑入口，且属于身份/服装层，会把四视图的常态造型带偏。
+    identity_prompt = _build_turnaround_prompt(character)
+
+    output_path = canonical_turnaround_path(output_dir, character.name)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    temp_output_path = output_path.with_name(
+        f".tmp_turnaround_{_asset_suffix()}.png"
+    )
+
+    update(0.45, "调用图像模型生成角色四视图...")
+    try:
+        result = await generate_identity_image_unified(
+            character_name=character.name,
+            identity_prompt=_strip_known_style_prefix(identity_prompt),
+            reference_image_path=reference_image_path,
+            output_path=str(temp_output_path),
+            character_tag="",
+            ethnicity=ethnicity,
+            style=style,
+            model=model,
+            project_dir=str(output_dir),
+            state_dir=state_dir,
+            costume_image_path="",
+            usage_task_type=task_type,
+            usage_scope=scope,
+            identity_name="turnaround",
+            raise_on_error=True,
+            egress_context=egress_context,
+        )
+        success = (
+            bool(result.get("success", False))
+            if isinstance(result, dict)
+            else bool(result)
+        )
+        if not success:
+            raise RuntimeError("角色四视图生成失败")
+        return _replace_canonical_asset(temp_output_path, output_path)
+    finally:
+        temp_output_path.unlink(missing_ok=True)
+        temp_body_path = temp_output_path.with_name(
+            f"{temp_output_path.stem}_body_temp.png"
+        )
+        temp_body_path.unlink(missing_ok=True)
+
+
 register_project_task_runner("character_portrait", run_character_image)
 register_project_task_runner("identity_image", run_character_image)
+register_project_task_runner("character_turnaround", run_character_image)
