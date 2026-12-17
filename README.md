@@ -102,6 +102,8 @@ Bring any model through an OpenAI-compatible gateway, run it on your own machine
 
 ## <a name="whats-new"></a>🆕 What's New
 
+> 🇨🇳 **本地二次开发分支**：本仓库 `feature/windows-local-deploy` 分支在 2.2.0 基线之上做了本地算力出图、虾塘版面编排与一键部署改造。完整的新增/修改清单见 **[CHANGELOG.md](CHANGELOG.md)**，版本化日志见 **[Releases](https://github.com/xxtting/dramaclaw/releases)**。
+
 Three things we have been building with our own production team, now in `main`.
 
 ### 🤖 Xia Director — from a brief to a running workflow
