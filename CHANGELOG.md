@@ -5,7 +5,7 @@
 
 - 基线：`master` @ `ce830dd` — *chore: 导入 DramaClaw 2.2.0 源码作为二次开发基线*
 - 分支：`feature/windows-local-deploy`
-- 规模：**36 个提交**，**106 个文件**，**+18,050 / −780** 行
+- 规模：**37 个提交**，**106 个文件**，**+18,220 / −800** 行
   - 新增文件 63 个，修改文件 43 个，删除文件 0 个
   - 后端 Python 40 · 前端 TS/TSX 47 · 测试 28 · 脚本/文档 6
 
@@ -18,11 +18,12 @@
 3. [模型配置与渠道能力](#3-模型配置与渠道能力)
 4. [跨平台本地一键部署](#4-跨平台本地一键部署)
 5. [取消 30 分钟强制任务超时](#5-取消-30-分钟强制任务超时)
-6. [模型网关稳定性修复](#6-模型网关稳定性修复)
-7. [新增 API 端点](#7-新增-api-端点)
-8. [新增依赖与配置项](#8-新增依赖与配置项)
-9. [测试覆盖](#9-测试覆盖)
-10. [提交索引](#10-提交索引)
+6. [AI 改画：无可读提示](#6-ai-改画无可读提示)
+7. [模型网关稳定性修复](#7-模型网关稳定性修复)
+8. [新增 API 端点](#8-新增-api-端点)
+9. [新增依赖与配置项](#9-新增依赖与配置项)
+10. [测试覆盖](#10-测试覆盖)
+11. [提交索引](#11-提交索引)
 
 ---
 
@@ -305,7 +306,49 @@ ST_PROJECT_TASK_TIMEOUT_S=0
 
 ---
 
-## 6. 模型网关稳定性修复
+## 6. AI 改画：无可读提示
+
+**问题**：虾塘分镜页点「AI 改画」弹英文错误 `No sketches found`，用户看不出该做什么。
+
+**根因**（不是功能坏了，是提示缺失 + 前置条件没校验）：
+
+1. 后端 `detect_sketch_identities` 返回英文错误，前端 `toast.error(res.error)` 原样弹出
+2. 「AI 改画」/「重新配色」在无草图时照样可点，点了才知道不行
+
+实测 `chuanqi` 项目：**525 个 Beat、28 个场次都在，但 `sketches/ep001/` 目录不存在，
+全容器没有一张 `beat_*.png`** —— 该项目只有剧本，从没生成过草图。
+正常流程是「生成草图 → 重新配色 → AI 改画」，第一步缺失。
+
+### 6.1 后端（`api/routes/generation.py`）
+
+| 原错误 | 现错误 | error_code |
+| --- | --- | --- |
+| `No sketches found` | 本集还没有草图，无法进行 AI 改画。请先生成草图（草稿视图 → 生成草图），再执行「重新配色」与「AI 改画」。 | `NO_SKETCHES` |
+| `No sketch colors assigned. Call assign-colors first` | 本集还没有为角色/道具分配颜色标记，无法进行 AI 改画。请先点击「重新配色」。 | `NO_SKETCH_COLORS` |
+| `No beats found for episode N` | 第 N 集还没有分镜（Beat）数据，无法进行 AI 改画。请先完成剧本拆分。 | `NO_BEATS` |
+
+### 6.2 前端（`components/episode/beat-workbench/batch-bar.tsx`）
+
+- 新增 `hasSketches`——按 `beat.sketch_url` 判断，口径与后端 `episodes.py` 的
+  `_attach_asset_urls`（按文件是否存在动态附加 URL）一致
+- 无草图时「AI 改画」/「重新配色」按钮变灰（`opacity-60` + `aria-disabled`），
+  tooltip 直接说明缺什么、下一步做什么
+- 点击「AI 改画」时前端先拦截并提示，不再白跑一趟后端
+
+### 6.3 i18n
+
+6 语言（zh/en/ko/my/pt/vi）新增 `episode.workbench.batch.aiDetectNeedsSketches`。
+
+### 6.4 测试
+
+- `test_api_sketch_ai_detection.py`：+2 例（无草图返回 `NO_SKETCHES` 且不发起模型调用；
+  无配色返回 `NO_SKETCH_COLORS`）→ 10 passed
+- `batch-bar.test.tsx`：+1 例（无草图时「AI 改画」不发起请求、给中文提示）→ 11 passed
+- `tsc -b` 零错误
+
+---
+
+## 7. 模型网关稳定性修复
 
 | 提交 | 修复内容 |
 | --- | --- |
@@ -315,7 +358,7 @@ ST_PROJECT_TASK_TIMEOUT_S=0
 
 ---
 
-## 7. 新增 API 端点
+## 8. 新增 API 端点
 
 ```
 POST   /api/v1/projects/{project}/assets/auto-run
@@ -336,7 +379,7 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 
 ---
 
-## 8. 新增依赖与配置项
+## 9. 新增依赖与配置项
 
 ### 后端 Python 依赖
 
@@ -357,7 +400,7 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 
 ---
 
-## 9. 测试覆盖
+## 10. 测试覆盖
 
 新增 **27 个测试文件**，覆盖本次全部新功能：
 
@@ -385,9 +428,9 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 
 ---
 
-## 10. 提交索引
+## 11. 提交索引
 
-按时间正序（最早 → 最新），共 36 个提交：
+按时间正序（最早 → 最新），共 37 个提交：
 
 | # | 提交 | 说明 |
 | --- | --- | --- |
@@ -426,7 +469,8 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 | 33 | `1aaf428` | docs(readme): 在 What's New 顶部链接 CHANGELOG 与 Releases |
 | 34 | `a744236` | docs(deploy): 本地部署脚本补齐函数说明与测试用例（部署测试 18 → 72 例） |
 | 35 | `c5926df` | docs(readme): 精简后补回 CHANGELOG 与 Releases 入口 |
-| 36 | *本次* | fix(tasks): 取消 30 分钟强制任务超时，长任务不再被墙钟掐断 |
+| 36 | `e46070b` | fix(tasks): 取消 30 分钟强制任务超时，长任务不再被墙钟掐断 |
+| 37 | *本次* | fix(sketch): AI 改画在无草图时给出可读提示，不再抛英文错误 |
 
 ---
 
