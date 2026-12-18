@@ -3160,6 +3160,40 @@ async def _generate_image(
                 ),
                 error_detail,
             )
+    elif generator.provider == "comfyui":
+        # 本机 ComfyUI 直连。图片端点不能经 NewAPI：网关的 ComfyUI 适配器只挂
+        # 在 task 通道，走 /v1/images/generations 会被原样转发给 ComfyUI 并被拒 405。
+        from novelvideo.generators.comfyui_image import (
+            comfyui_image_dimensions,
+            generate_comfyui_image,
+        )
+
+        width, height = comfyui_image_dimensions(aspect_ratio, image_size)
+        print(
+            f"[NanoBanana Grid] 调用本机 ComfyUI ({generator.model}) 生成图像 "
+            f"({width}x{height})..."
+        )
+        reference_image = None
+        for ref_path in ref_paths:
+            try:
+                candidate = Path(ref_path).read_bytes()
+            except OSError:
+                continue
+            if candidate:
+                reference_image = candidate
+                break
+        image_bytes = await generate_comfyui_image(
+            generator.model,
+            prompt,
+            width=width,
+            height=height,
+            base_url=generator.base_url,
+            reference_image=reference_image,
+        )
+        if not image_bytes:
+            raise with_upstream_status(
+                ValueError("本机 ComfyUI 未返回图像数据"), ""
+            )
     else:
         from google import genai
         from google.genai import types
@@ -5086,7 +5120,39 @@ class NanoBananaGridGenerator:
             if force_image_size:
                 image_size = force_image_size
 
-            if self.provider == "openrouter":
+            if self.provider == "comfyui":
+                # ===== 本机 ComfyUI 直连分支 =====
+                # 图片端点不能经 NewAPI：网关的 ComfyUI 适配器只挂在 task 通道，
+                # 走 /v1/images/generations 会被原样转发给 ComfyUI 实例并被拒为 405。
+                #
+                # 之前这里没有 comfyui 分支，provider=comfyui 会落到最后的 google
+                # 分支，而 google 分支用的 `types` 只在 provider=="google" 时才导入，
+                # 于是必然撞上 "'NoneType' object has no attribute 'ImageConfig'"。
+                from novelvideo.generators.comfyui_image import (
+                    comfyui_image_dimensions,
+                    generate_comfyui_image,
+                )
+
+                width, height = comfyui_image_dimensions(aspect_ratio, image_size)
+                print(
+                    f"[NanoBananaPro] 调用本机 ComfyUI ({self.model}) 生成网格图 "
+                    f"({width}x{height}, 比例: {aspect_ratio})..."
+                )
+                # ComfyUI 只吃纯文本 prompt。参考图走 reference_image（img2img），
+                # 最多取第一张——网格图的构图底图就是它。
+                prompt_text, ref_bytes = self._extract_ref_bytes_from_contents(contents)
+                reference_image = ref_bytes[0] if ref_bytes else None
+                image_bytes = await generate_comfyui_image(
+                    self.model,
+                    prompt_text,
+                    width=width,
+                    height=height,
+                    base_url=self.base_url,
+                    reference_image=reference_image,
+                )
+                if not image_bytes:
+                    return _usage_fail("本机 ComfyUI 未返回图像数据")
+            elif self.provider == "openrouter":
                 # ===== OpenRouter 分支 =====
                 effective_image_size = normalize_image_size(
                     image_size, provider="openrouter"
@@ -5768,6 +5834,33 @@ class NanoBananaGridGenerator:
                             if openai_error
                             else "[Reformat] OpenAI Image API 未返回图像数据"
                         ),
+                        generation_time=time.time() - start_time,
+                    )
+            elif self.provider == "comfyui":
+                # 本机 ComfyUI 直连（图片端点不能经 NewAPI，见 nanobanana_character）。
+                from novelvideo.generators.comfyui_image import (
+                    comfyui_image_dimensions,
+                    generate_comfyui_image,
+                )
+
+                width, height = comfyui_image_dimensions(target_aspect, target_size)
+                print(
+                    f"[Reformat] 调用本机 ComfyUI ({self.model}) 转换 → {target_aspect} "
+                    f"({width}x{height})..."
+                )
+                prompt_text, ref_bytes = self._extract_ref_bytes_from_contents(contents)
+                image_bytes = await generate_comfyui_image(
+                    self.model,
+                    prompt_text,
+                    width=width,
+                    height=height,
+                    base_url=self.base_url,
+                    reference_image=ref_bytes[0] if ref_bytes else None,
+                )
+                if not image_bytes:
+                    return GridGenerationResult(
+                        success=False,
+                        error="[Reformat] 本机 ComfyUI 未返回图像数据",
                         generation_time=time.time() - start_time,
                     )
             elif self.provider == "newapi":
@@ -7495,6 +7588,42 @@ CRITICAL: The output must look like a higher-resolution vertical crop/extension 
                 Path(temp_path).unlink()
                 print(f"[NanoBananaPro Upscale] 完成: {output_path}")
                 return Path(output_path)
+            elif self.provider == "comfyui":
+                # 本机 ComfyUI 直连（图片端点不能经 NewAPI，见 nanobanana_character）。
+                from novelvideo.generators.comfyui_image import (
+                    comfyui_image_dimensions,
+                    generate_comfyui_image,
+                )
+
+                width, height = comfyui_image_dimensions("9:16", "1K")
+                print(
+                    f"[NanoBananaPro Upscale] 调用本机 ComfyUI ({self.model}) "
+                    f"放大 ({width}x{height})..."
+                )
+                reference_image = None
+                if hasattr(ref_image, "inline_data") and ref_image.inline_data:
+                    reference_image = ref_image.inline_data.data
+                image_bytes = await generate_comfyui_image(
+                    self.model,
+                    prompt,
+                    width=width,
+                    height=height,
+                    base_url=self.base_url,
+                    reference_image=reference_image,
+                )
+                if not image_bytes:
+                    raise with_upstream_status(
+                        ValueError("本机 ComfyUI 未返回图像数据"), ""
+                    )
+                temp_path = output_path + ".tmp.png"
+                with open(temp_path, "wb") as f:
+                    f.write(image_bytes)
+                img = Image.open(temp_path)
+                img = img.resize((target_width, target_height), Image.Resampling.LANCZOS)
+                img.save(output_path)
+                Path(temp_path).unlink()
+                print(f"[NanoBananaPro Upscale] 完成: {output_path}")
+                return Path(output_path)
             elif self.provider == "newapi":
                 ref_bytes = []
                 if hasattr(ref_image, "inline_data") and ref_image.inline_data:
@@ -7693,6 +7822,31 @@ OUTPUT: Single high-quality image, no watermarks, no text overlays.
                 )
                 if not image_bytes and error_detail:
                     print(f"[StylePreview] OpenAI 失败详情: {error_detail}")
+            elif self.provider == "comfyui":
+                # 本机 ComfyUI 直连（图片端点不能经 NewAPI，见 nanobanana_character）。
+                from novelvideo.generators.comfyui_image import (
+                    comfyui_image_dimensions,
+                    generate_comfyui_image,
+                )
+
+                width, height = comfyui_image_dimensions("9:16", "1K")
+                print(
+                    f"[StylePreview] 调用本机 ComfyUI ({self.model}) 生成预览图 "
+                    f"({width}x{height})..."
+                )
+                prompt_text, ref_bytes = self._extract_ref_bytes_from_contents(contents)
+                image_bytes = await generate_comfyui_image(
+                    self.model,
+                    prompt_text,
+                    width=width,
+                    height=height,
+                    base_url=self.base_url,
+                    reference_image=ref_bytes[0] if ref_bytes else None,
+                )
+                if not image_bytes:
+                    raise with_upstream_status(
+                        ValueError("本机 ComfyUI 未返回图像数据"), ""
+                    )
             elif self.provider == "newapi":
                 print(f"[StylePreview] 调用 DramaClawAPI Images ({self.model}) 生成预览图...")
                 prompt_text, ref_bytes = self._extract_ref_bytes_from_contents(

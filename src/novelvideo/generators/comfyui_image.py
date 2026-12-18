@@ -23,8 +23,10 @@ import httpx
 
 from novelvideo.model_gateway_settings import get_newapi_provider_channel
 
-# ComfyUI 出图通常一分多钟，给足时间
-DEFAULT_TIMEOUT_SECONDS = 600
+# ComfyUI 出图通常一分多钟，但本机内存吃紧时模型加载 + 采样会明显变慢
+# （实测 768x1152 的 Qwen Image 2.1 在 34GB 内存 / RTX 3080 上花了约 6.5 分钟）。
+# 给足时间，避免误判为失败而中断正在出图的任务。
+DEFAULT_TIMEOUT_SECONDS = 1200
 _POLL_INTERVAL_SECONDS = 2.0
 
 # 注入提示词 / 尺寸 / 种子时找这些节点
