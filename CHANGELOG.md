@@ -5,8 +5,8 @@
 
 - 基线：`master` @ `ce830dd` — *chore: 导入 DramaClaw 2.2.0 源码作为二次开发基线*
 - 分支：`feature/windows-local-deploy`
-- 规模：**37 个提交**，**106 个文件**，**+18,220 / −800** 行
-  - 新增文件 63 个，修改文件 43 个，删除文件 0 个
+- 规模：**38 个提交**，**107 个文件**，**+18,610 / −803** 行
+  - 新增文件 64 个，修改文件 43 个，删除文件 0 个
   - 后端 Python 40 · 前端 TS/TSX 47 · 测试 28 · 脚本/文档 6
 
 ---
@@ -19,11 +19,12 @@
 4. [跨平台本地一键部署](#4-跨平台本地一键部署)
 5. [取消 30 分钟强制任务超时](#5-取消-30-分钟强制任务超时)
 6. [AI 改画：无可读提示](#6-ai-改画无可读提示)
-7. [模型网关稳定性修复](#7-模型网关稳定性修复)
-8. [新增 API 端点](#8-新增-api-端点)
-9. [新增依赖与配置项](#9-新增依赖与配置项)
-10. [测试覆盖](#10-测试覆盖)
-11. [提交索引](#11-提交索引)
+7. [网格出图：补上 ComfyUI 直连分支](#7-网格出图补上-comfyui-直连分支)
+8. [模型网关稳定性修复](#8-模型网关稳定性修复)
+9. [新增 API 端点](#9-新增-api-端点)
+10. [新增依赖与配置项](#10-新增依赖与配置项)
+11. [测试覆盖](#11-测试覆盖)
+12. [提交索引](#12-提交索引)
 
 ---
 
@@ -348,7 +349,51 @@ ST_PROJECT_TASK_TIMEOUT_S=0
 
 ---
 
-## 7. 模型网关稳定性修复
+## 7. 网格出图：补上 ComfyUI 直连分支
+
+**问题**：虾塘「草图重生成」报
+`草图重生未生成可用图片（mode=1x1_2-3_sketch, beats=[1]）：'NoneType' object has no attribute 'ImageConfig'`。
+
+**根因**：`nanobanana_grid.py` **根本没有 comfyui provider 分支**。
+
+provider 分支链是 `openrouter → huimeng → openai → newapi → else(google)`，
+provider=comfyui 没有自己的分支，就掉进最后的 google 兜底。而 google 分支用的
+`types` 只在 `if self.provider == "google":` 时才导入，其它 provider 下它是
+`None` —— 于是必然撞上 `types.ImageConfig` 的 AttributeError。
+
+角色（`nanobanana_character`）和道具（`nanobanana_prop`）早就有 comfyui 分支，
+网格这一家漏了，所以只有草图 / 渲染网格这条路会炸。
+
+### 7.1 改动
+
+| 位置 | 改动 |
+| --- | --- |
+| `generators/nanobanana_grid.py` | 5 个出图入口补 comfyui 直连分支：`_generate_image` / `generate_grid` / `reformat_sketch` / `upscale_with_nanobanana` / `generate_single_preview`（`generate_batch_api` 是 Google Batch API 专用，已有 `provider != "google"` 显式拦截，不走分支链） |
+| `generators/comfyui_image.py` | 默认超时 600 → **1200 秒** |
+
+沿用角色模块的既有范式：图片端点不能经 NewAPI（网关的 ComfyUI 适配器只挂 task
+通道，走 `/v1/images/generations` 会被原样转发给 ComfyUI 并被拒 405），直接调
+`generate_comfyui_image`；prompt 从 contents 取纯文本，参考图走 `reference_image`
+（img2img），尺寸按 `comfyui_image_dimensions` 算。
+
+**超时为什么要放宽**：本机实测 768×1152 的 Qwen Image 2.1 在 34 GB 内存 /
+RTX 3080 上花了约 **6.5 分钟**（389 秒），且模型加载阶段显存没占用、内存被
+offload 吃紧。600 秒在机器压力大时不够，会误判失败并打断正在出图的任务。
+
+### 7.2 测试
+
+新增 `tests/test_nanobanana_grid_comfyui.py`（5 例），用 AST 锁住三件事：
+
+1. 每个用 `types.ImageConfig` 的出图入口都必须有 comfyui 分支（漏一个就重犯）
+2. comfyui 必须是出图分支链的**第一项**——排到后面 provider=comfyui 就已经
+   命中别的分支，永远走不到本地 ComfyUI
+3. comfyui 分支体内不得出现 `types.`（它在非 google provider 下是 None）
+
+相关回归 **68 例通过**。
+
+---
+
+## 8. 模型网关稳定性修复
 
 | 提交 | 修复内容 |
 | --- | --- |
@@ -358,7 +403,7 @@ ST_PROJECT_TASK_TIMEOUT_S=0
 
 ---
 
-## 8. 新增 API 端点
+## 9. 新增 API 端点
 
 ```
 POST   /api/v1/projects/{project}/assets/auto-run
@@ -379,7 +424,7 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 
 ---
 
-## 9. 新增依赖与配置项
+## 10. 新增依赖与配置项
 
 ### 后端 Python 依赖
 
@@ -400,7 +445,7 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 
 ---
 
-## 10. 测试覆盖
+## 11. 测试覆盖
 
 新增 **27 个测试文件**，覆盖本次全部新功能：
 
@@ -417,7 +462,9 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 `test_newapi_provisioner_wait.py`（49 例）· `test_newapi_text_gateway.py`（+61 行，新增上游业务错误可读化用例）·
 `test_task_timeout.py`（58 例，含 `TestNoForcedWallClockTimeout` 5 例）·
 `test_task_credit_errors.py`（+超时语义更新）·
-`test_server_workflow_driver.py`（超时路径改为显式注入）
+`test_server_workflow_driver.py`（超时路径改为显式注入）·
+`test_nanobanana_grid_comfyui.py`（5 例，用 AST 锁住网格出图的 comfyui 分支完整性）·
+`test_nanobanana_prop_comfyui.py`（89 例）· `test_nanobanana_character_comfyui.py`（131 例）
 
 **前端（TS / vitest）**
 `asset-autorun-panel.test.tsx` · `character-turnaround-block.test.tsx` ·
@@ -428,9 +475,9 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 
 ---
 
-## 11. 提交索引
+## 12. 提交索引
 
-按时间正序（最早 → 最新），共 37 个提交：
+按时间正序（最早 → 最新），共 38 个提交：
 
 | # | 提交 | 说明 |
 | --- | --- | --- |
@@ -470,7 +517,8 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 | 34 | `a744236` | docs(deploy): 本地部署脚本补齐函数说明与测试用例（部署测试 18 → 72 例） |
 | 35 | `c5926df` | docs(readme): 精简后补回 CHANGELOG 与 Releases 入口 |
 | 36 | `e46070b` | fix(tasks): 取消 30 分钟强制任务超时，长任务不再被墙钟掐断 |
-| 37 | *本次* | fix(sketch): AI 改画在无草图时给出可读提示，不再抛英文错误 |
+| 37 | `6ca101a` | fix(sketch): AI 改画在无草图时给出可读提示，不再抛英文错误 |
+| 38 | *本次* | fix(comfyui): 网格出图补上 comfyui 分支，修 ImageConfig 的 NoneType 崩溃 |
 
 ---
 
