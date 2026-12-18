@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal, Optional
@@ -301,6 +302,24 @@ def resolve_freezone_story_script_model(model: str | None) -> dict[str, str]:
     raise ValueError(f"unsupported story script model: {model_text}")
 
 
+def _story_script_timeout_seconds() -> float:
+    """HTTP timeout for a single story-script model call.
+
+    The global ``NEWAPI_TEXT_TIMEOUT_SECONDS`` default (300s) is sized for
+    short answers. A story script is a long structured document — one call can
+    legitimately take well over five minutes to produce — and the old value
+    aborted it mid-generation with a bare HTTP timeout.
+
+    Override with ``FREEZONE_STORY_SCRIPT_TIMEOUT_SECONDS``.
+    """
+    raw = os.environ.get("FREEZONE_STORY_SCRIPT_TIMEOUT_SECONDS", "")
+    try:
+        value = float(raw) if raw.strip() else 1800.0
+    except (TypeError, ValueError):
+        value = 1800.0
+    return min(max(value, 60.0), 7200.0)
+
+
 def create_freezone_story_script_agent(model: str | None = None) -> Agent:
     """创建故事脚本生成 Agent。"""
     from novelvideo.api.schemas import FreezoneStoryScriptGenerateData
@@ -313,6 +332,7 @@ def create_freezone_story_script_agent(model: str | None = None) -> Agent:
     resolve_freezone_story_script_model(model)
     llm_model = get_newapi_text_pydantic_model(
         "FREEZONE_STORY_SCRIPT_MODEL",
+        timeout_seconds_override=_story_script_timeout_seconds(),
         brainclaw_profile=BrainClawProfile.FREEZONE_STORY_SCRIPT_WRITING,
         capability="freezone.text.generate",
     )
@@ -601,7 +621,7 @@ def create_freezone_video_story_script_agent() -> Agent:
     return Agent(
         get_newapi_text_pydantic_model(
             "FREEZONE_VISION_MODEL",
-            timeout_seconds_override=300.0,
+            timeout_seconds_override=_story_script_timeout_seconds(),
             brainclaw_profile=BrainClawProfile.FREEZONE_VISION_ANALYSIS,
             capability="vision.analyze",
         ),

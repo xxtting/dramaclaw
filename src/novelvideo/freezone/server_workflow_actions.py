@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import os
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 import time
@@ -17,6 +18,16 @@ from novelvideo.freezone.generation_inputs import generation_guard_error
 from novelvideo.shared.failure_signals import SERVER_FAULT, exception_failure_signal
 
 logger = logging.getLogger(__name__)
+
+# Wall-clock budget for a single canvas node action.
+#
+# ``0`` means "no deadline": the action runs until it finishes or the user
+# cancels. The previous hard-coded 1800s killed legitimately long renders
+# (a full episode's worth of frames) with no actionable error. Set
+# ``ST_FREEZONE_ACTION_TIMEOUT_S`` to a positive number to restore a budget.
+DEFAULT_TASK_TIMEOUT_SECONDS = float(
+    os.environ.get("ST_FREEZONE_ACTION_TIMEOUT_S", "0") or 0
+)
 
 
 class ServerActionHttpError(Exception):
@@ -164,7 +175,8 @@ class WorkflowActionRunner:
         self, *, host: ActionHost, project_id: str, canvas_id: str, run_id: str,
         core_call: Callable[[str, dict], Awaitable[Any]], sleep=asyncio.sleep,
         monotonic=time.monotonic, now_ms=lambda: time.time() * 1000,
-        poll_seconds: float = 2.0, task_timeout_seconds: float = 1800.0,
+        poll_seconds: float = 2.0,
+        task_timeout_seconds: float = DEFAULT_TASK_TIMEOUT_SECONDS,
     ):
         self.host = host
         self.project_id = project_id
@@ -179,6 +191,23 @@ class WorkflowActionRunner:
 
     def supports(self, action: str) -> bool:
         return action in SERVER_WORKFLOW_ACTIONS
+
+    def deadline(self) -> float | None:
+        """Absolute deadline for the current action, or ``None`` for no limit.
+
+        A non-positive ``task_timeout_seconds`` means the deployment opted out
+        of wall-clock limits entirely, so the action runs until it finishes or
+        the user cancels.
+        """
+        if self.task_timeout_seconds <= 0:
+            return None
+        return self.monotonic() + self.task_timeout_seconds
+
+    def deadline_exceeded(self, started: float) -> bool:
+        """Whether the wall-clock budget for an action has been exhausted."""
+        if self.task_timeout_seconds <= 0:
+            return False
+        return self.monotonic() - started > self.task_timeout_seconds
 
     async def lane_capacity(self, lane: str) -> int | None:
         return await self.host.lane_capacity(lane)
@@ -374,7 +403,7 @@ class _ActionExecution:
             )
 
     async def image_tool_execute(self, action, existing_task):
-        deadline = self.runner.monotonic() + self.runner.task_timeout_seconds
+        deadline = self.runner.deadline()
         canvas = await self.host.read_canvas()
         built = await self.core("image_tool_request", {
             "canvas": canvas, "node_id": self.node_id, "action": action,
@@ -474,7 +503,7 @@ class _ActionExecution:
     async def world_execute(self, existing_task):
         if self.product_operation:
             return {"status": "failed", "error": "工作流动作 generate_3gs_world 需要打开画布运行"}
-        deadline = self.runner.monotonic() + self.runner.task_timeout_seconds
+        deadline = self.runner.deadline()
         canvas = await self.host.read_canvas()
         data = next((n["data"] for n in canvas["nodes"] if n["id"] == self.node_id), {})
         selected = await self.core("world_generation_upstream", {
@@ -574,7 +603,7 @@ class _ActionExecution:
         return {"status": "failed", "error": message}
 
     async def image(self, existing_task):
-        deadline = self.runner.monotonic() + self.runner.task_timeout_seconds
+        deadline = self.runner.deadline()
         canvas = await self.host.read_canvas()
         self.check()
         data = next((n["data"] for n in canvas["nodes"] if n["id"] == self.node_id), {})
@@ -730,7 +759,7 @@ class _ActionExecution:
         })
 
     async def video_generate(self, existing_task, canvas, data):
-        deadline = self.runner.monotonic() + self.runner.task_timeout_seconds
+        deadline = self.runner.deadline()
         payload = await self.video_payload(canvas, existing_task)
         built = await self.core("video_generation_request", payload)
         compile_input = built["compile_input"]
@@ -879,7 +908,7 @@ class _ActionExecution:
         )}
 
     async def video_upscale(self, existing_task):
-        deadline = self.runner.monotonic() + self.runner.task_timeout_seconds
+        deadline = self.runner.deadline()
         canvas = await self.host.read_canvas()
         payload = await self.video_payload(canvas, existing_task)
         request = (await self.core("video_generation_request", payload))["request"]
@@ -952,7 +981,7 @@ class _ActionExecution:
             if parked or (park_unknown_video and status and status.get("awaiting_reconciliation")):
                 return {"kind": "awaiting_reconciliation",
                         "receipt_task_id": (status or {}).get("receipt_task_id")}
-            if self.runner.monotonic() - started > self.runner.task_timeout_seconds:
+            if self.runner.deadline_exceeded(started):
                 return {"kind": "failed", "message": timeout_message, "timed_out": True}
             self.check()
             await self.runner.sleep(self.runner.poll_seconds)
@@ -960,7 +989,9 @@ class _ActionExecution:
     async def submit_task(self, request, *, deadline, timeout_message):
         while True:
             self.check()
-            if self.runner.monotonic() > deadline:
+            # ``deadline`` is None when the deployment runs without a wall-clock
+            # limit; in that case the submission retries until it succeeds.
+            if deadline is not None and self.runner.monotonic() > deadline:
                 raise ServerActionHttpError(timeout_message)
             try:
                 response = await self.request(request, media_link=self.media_link)
@@ -974,7 +1005,7 @@ class _ActionExecution:
                 await self.runner.sleep(self.runner.poll_seconds)
 
     async def audio_translate(self, existing_task):
-        deadline = self.runner.monotonic() + self.runner.task_timeout_seconds
+        deadline = self.runner.deadline()
         task = existing_task
         try:
             if task is None or await self.host.task_status(task) is None:
@@ -1021,7 +1052,7 @@ class _ActionExecution:
         return result
 
     async def audio_execute(self, existing_task):
-        deadline = self.runner.monotonic() + self.runner.task_timeout_seconds
+        deadline = self.runner.deadline()
         task = existing_task
         needs_submission = task is None or await self.host.task_status(task) is None
         if needs_submission:

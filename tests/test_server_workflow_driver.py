@@ -413,7 +413,11 @@ async def test_stalled_factory_cannot_write_past_lease(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_heartbeat_keeps_blocked_action_alive_until_action_timeout(tmp_path):
+async def test_heartbeat_keeps_blocked_action_alive_until_action_timeout(tmp_path, monkeypatch):
+    from novelvideo.freezone import server_workflow_driver as driver
+
+    # 动作超时默认已取消（无墙钟上限），这里显式注入一个值来验证超时路径。
+    monkeypatch.setattr(driver, "WORKFLOW_ACTION_TIMEOUT_SECONDS", 30 * 60)
     clock = Clock()
     scope = setup_run(tmp_path, clock, levels=[[0], [1, 2]],
                       metadata={'dependencies': {'two': ['one'], 'three': ['one']}})

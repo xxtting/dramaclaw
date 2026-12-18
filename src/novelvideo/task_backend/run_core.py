@@ -632,6 +632,21 @@ async def _emit_project_task_metrics(
 
 
 def _project_task_timeout_seconds() -> int:
+    """Project task execution timeout (seconds); ``0`` means no timeout.
+
+    Originally the default was a hard ``30 * 60``, which meant a legitimately
+    long task — generating a full script, rendering a long episode — got
+    killed at exactly 30 minutes with ``任务超过 30 分钟未完成，已自动放弃``.
+    The timeout was a guess, not a real constraint: nothing downstream
+    required the task to finish within it.
+
+    Now the default is ``0`` (no deadline). The cooperative cancel watcher
+    still honours an explicit user cancel, so the task stays interruptible;
+    it simply no longer dies on a wall-clock guess.
+
+    Set ``ST_PROJECT_TASK_TIMEOUT_S`` to a positive number to restore a
+    deadline for a specific deployment.
+    """
     raw_value = os.environ.get("ST_PROJECT_TASK_TIMEOUT_S")
     if raw_value:
         try:
@@ -640,7 +655,20 @@ def _project_task_timeout_seconds() -> int:
             logger.warning(
                 "Invalid ST_PROJECT_TASK_TIMEOUT_S=%r; using default", raw_value
             )
-    return 30 * 60
+    return 0
+
+
+def _task_timeout_message(timeout_seconds: int) -> str:
+    """Human-readable timeout message.
+
+    ``timeout_seconds <= 0`` means the deployment runs without a wall-clock
+    deadline, so the task can only have ended for another reason (e.g. an
+    upstream celery soft limit). Say so instead of claiming "0 分钟".
+    """
+    if timeout_seconds <= 0:
+        return "任务未在预期时间内完成，已自动放弃"
+    timeout_minutes = max(round(timeout_seconds / 60), 1)
+    return f"任务超过 {timeout_minutes} 分钟未完成，已自动放弃"
 
 
 def _project_task_failure_for_exception(
@@ -672,10 +700,9 @@ def _project_task_failure_for_exception(
         return str(exc), {"error_code": exc.error_code}, True
 
     if isinstance(exc, TaskTimedOut):
-        timeout_seconds = int(getattr(exc, "timeout_seconds", None) or 30 * 60)
-        timeout_minutes = max(round(timeout_seconds / 60), 1)
+        timeout_seconds = int(getattr(exc, "timeout_seconds", None) or 0)
         return (
-            f"任务超过 {timeout_minutes} 分钟未完成，已自动放弃",
+            _task_timeout_message(timeout_seconds),
             {"error_code": "TASK_TIMEOUT", "timeout_seconds": timeout_seconds},
             True,
         )
@@ -685,9 +712,8 @@ def _project_task_failure_for_exception(
 
         if isinstance(exc, SoftTimeLimitExceeded):
             timeout_seconds = _project_task_timeout_seconds()
-            timeout_minutes = max(round(timeout_seconds / 60), 1)
             return (
-                f"任务超过 {timeout_minutes} 分钟未完成，已自动放弃",
+                _task_timeout_message(timeout_seconds),
                 {"error_code": "TASK_TIMEOUT", "timeout_seconds": timeout_seconds},
                 True,
             )

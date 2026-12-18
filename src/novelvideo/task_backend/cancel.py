@@ -22,10 +22,17 @@ class TaskCancelled(Exception):
 
 
 class TaskTimedOut(Exception):
-    """Raised when a project task exceeds its cooperative execution deadline."""
+    """Raised when a project task exceeds its cooperative execution deadline.
+
+    ``timeout_seconds=0`` means the deployment runs without a wall-clock
+    deadline, so this exception can only surface from an explicit upstream
+    limit (e.g. a celery soft time limit) rather than the project deadline.
+    """
 
     def __init__(self, *, timeout_seconds: int | None = None) -> None:
-        self.timeout_seconds = timeout_seconds or 30 * 60
+        self.timeout_seconds = (
+            timeout_seconds if timeout_seconds is not None else 0
+        )
         super().__init__(self.timeout_seconds)
 
 

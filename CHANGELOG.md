@@ -5,7 +5,7 @@
 
 - 基线：`master` @ `ce830dd` — *chore: 导入 DramaClaw 2.2.0 源码作为二次开发基线*
 - 分支：`feature/windows-local-deploy`
-- 规模：**33 个提交**，**106 个文件**，**+17,850 / −756** 行
+- 规模：**36 个提交**，**106 个文件**，**+18,050 / −780** 行
   - 新增文件 63 个，修改文件 43 个，删除文件 0 个
   - 后端 Python 40 · 前端 TS/TSX 47 · 测试 28 · 脚本/文档 6
 
@@ -17,11 +17,12 @@
 2. [虾塘资产版面编排与一键四视图](#2-虾塘资产版面编排与一键四视图)
 3. [模型配置与渠道能力](#3-模型配置与渠道能力)
 4. [跨平台本地一键部署](#4-跨平台本地一键部署)
-5. [模型网关稳定性修复](#5-模型网关稳定性修复)
-6. [新增 API 端点](#6-新增-api-端点)
-7. [新增依赖与配置项](#7-新增依赖与配置项)
-8. [测试覆盖](#8-测试覆盖)
-9. [提交索引](#9-提交索引)
+5. [取消 30 分钟强制任务超时](#5-取消-30-分钟强制任务超时)
+6. [模型网关稳定性修复](#6-模型网关稳定性修复)
+7. [新增 API 端点](#7-新增-api-端点)
+8. [新增依赖与配置项](#8-新增依赖与配置项)
+9. [测试覆盖](#9-测试覆盖)
+10. [提交索引](#10-提交索引)
 
 ---
 
@@ -241,7 +242,70 @@
 
 ---
 
-## 5. 模型网关稳定性修复
+## 5. 取消 30 分钟强制任务超时
+
+**问题**：在虾塘（freezone）里生成剧本，任务跑到 30 分钟被系统判定超时、自动停止，
+报错「任务超过 30 分钟未完成，已自动放弃」。这个 30 分钟是代码里写死的**猜测值**，
+不是真实约束——下游没有任何地方要求任务必须在 30 分钟内结束。
+
+**根因**：`run_core._project_task_timeout_seconds()` 默认返回 `30 * 60`，
+并据此向任务 envelope 注入 `__deadline_monotonic`；协作式取消监听器
+（`await_with_cancel_watch`）到达 deadline 就 `main_task.cancel()`，
+任务被强杀。
+
+### 5.1 改动
+
+| 位置 | 原行为 | 现行为 |
+| --- | --- | --- |
+| `task_backend/run_core.py::_project_task_timeout_seconds()` | 默认 `30 * 60` | 默认 **`0`（无时限）**；`ST_PROJECT_TASK_TIMEOUT_S` 仍可显式配置 |
+| `task_backend/run_core.py::_task_timeout_message()` | 无此函数 | 新增；超时为 0 时不再显示「超过 0 分钟」 |
+| `task_backend/cancel.py::TaskTimedOut` | 兜底 `30 * 60` | 兜底 `0`（无时限语义） |
+| `freezone/server_workflow_actions.py` | `task_timeout_seconds` 硬编码 `1800.0` | 默认 **`0`**，由 `ST_FREEZONE_ACTION_TIMEOUT_S` 配置 |
+| `freezone/server_workflow_driver.py` | `WORKFLOW_ACTION_TIMEOUT_SECONDS` / `WORKFLOW_CAPACITY_TIMEOUT_SECONDS` 硬编码 `30 * 60` | 默认 **`0`**，分别由 `ST_FREEZONE_ACTION_TIMEOUT_S` / `ST_FREEZONE_CAPACITY_TIMEOUT_S` 配置 |
+| `freezone/text_node.py` | 剧本 / 视觉模型 HTTP 超时硬编码 `300.0` | 新增 `_story_script_timeout_seconds()`，默认 **1800s**（上限 7200s），可用 `FREEZONE_STORY_SCRIPT_TIMEOUT_SECONDS` 覆盖 |
+
+### 5.2 关键约束：**可中断性没有丢**
+
+放开墙钟上限不等于任务变成不可中断。协作式取消监听器仍然工作：
+
+- 用户点「取消」→ 监听器检测到取消标记 → `TaskCancelled`，任务立即中断
+- 任务正常完成 → 不受影响
+- 部署显式配置了时限 → 时限依然生效，且超时异常带回真实秒数
+
+### 5.3 配套的 deadline 语义修正
+
+`server_workflow_actions.py` 里 7 处 `deadline = monotonic() + task_timeout_seconds`
+与 1 处超时判定，统一收敛到两个新方法，避免逐处改漏：
+
+- `WorkflowActionRunner.deadline()` —— 超时为 0 时返回 `None`（无期限）
+- `WorkflowActionRunner.deadline_exceeded(started)` —— 超时为 0 时恒为 `False`
+
+`submit_task()` 里 `monotonic() > deadline` 的比较同步加了 `deadline is not None` 判空，
+否则无期限模式下会直接抛 `TypeError`。
+
+### 5.4 部署配置
+
+`dramaclaw-deploy/.env` 新增（均有注释说明）：
+
+```bash
+# 项目任务墙钟上限（秒）。0 = 不设上限
+ST_PROJECT_TASK_TIMEOUT_S=0
+# freezone 画布节点动作 / 容量等待的墙钟上限（秒）。0 = 不设上限
+# ST_FREEZONE_ACTION_TIMEOUT_S=0
+# ST_FREEZONE_CAPACITY_TIMEOUT_S=0
+# 剧本 / 分镜脚本生成的模型调用超时（单次 HTTP 请求），单位秒
+# FREEZONE_STORY_SCRIPT_TIMEOUT_SECONDS=1800
+```
+
+### 5.5 测试
+
+- `test_task_timeout.py`：新增 `TestNoForcedWallClockTimeout`（5 例）+ 显式时限保留用例
+- `test_task_credit_errors.py`：更新 2 处旧断言（原写死 30 分钟）
+- `test_server_workflow_driver.py`：超时路径测试改为显式注入超时值
+
+---
+
+## 6. 模型网关稳定性修复
 
 | 提交 | 修复内容 |
 | --- | --- |
@@ -251,7 +315,7 @@
 
 ---
 
-## 6. 新增 API 端点
+## 7. 新增 API 端点
 
 ```
 POST   /api/v1/projects/{project}/assets/auto-run
@@ -272,7 +336,7 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 
 ---
 
-## 7. 新增依赖与配置项
+## 8. 新增依赖与配置项
 
 ### 后端 Python 依赖
 
@@ -293,7 +357,7 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 
 ---
 
-## 8. 测试覆盖
+## 9. 测试覆盖
 
 新增 **27 个测试文件**，覆盖本次全部新功能：
 
@@ -307,7 +371,10 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 `test_character_turnaround_prompt.py`（129 例）· `test_scene_360_comfyui.py`（205 例）·
 `test_scene_reference_comfyui.py`（310 行）· `test_nanobanana_character_comfyui.py`（131 例）·
 `test_nanobanana_prop_comfyui.py`（89 例）· `test_newapi_channel_models.py`（103 例）·
-`test_newapi_provisioner_wait.py`（49 例）· `test_newapi_text_gateway.py`（+61 行，新增上游业务错误可读化用例）
+`test_newapi_provisioner_wait.py`（49 例）· `test_newapi_text_gateway.py`（+61 行，新增上游业务错误可读化用例）·
+`test_task_timeout.py`（58 例，含 `TestNoForcedWallClockTimeout` 5 例）·
+`test_task_credit_errors.py`（+超时语义更新）·
+`test_server_workflow_driver.py`（超时路径改为显式注入）
 
 **前端（TS / vitest）**
 `asset-autorun-panel.test.tsx` · `character-turnaround-block.test.tsx` ·
@@ -318,9 +385,9 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 
 ---
 
-## 9. 提交索引
+## 10. 提交索引
 
-按时间正序（最早 → 最新），共 34 个提交：
+按时间正序（最早 → 最新），共 36 个提交：
 
 | # | 提交 | 说明 |
 | --- | --- | --- |
@@ -357,7 +424,9 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 | 31 | `4d74360` | fix(gateway): surface upstream base_resp quota errors instead of ChatCompletion validation error |
 | 32 | `f11ab47` | docs(changelog): 记录 master..feature 分支全部新增与修改 |
 | 33 | `1aaf428` | docs(readme): 在 What's New 顶部链接 CHANGELOG 与 Releases |
-| 34 | *本次* | docs(deploy): 本地部署脚本补齐函数说明与测试用例（部署测试 18 → 72 例） |
+| 34 | `a744236` | docs(deploy): 本地部署脚本补齐函数说明与测试用例（部署测试 18 → 72 例） |
+| 35 | `c5926df` | docs(readme): 精简后补回 CHANGELOG 与 Releases 入口 |
+| 36 | *本次* | fix(tasks): 取消 30 分钟强制任务超时，长任务不再被墙钟掐断 |
 
 ---
 

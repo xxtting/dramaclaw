@@ -190,14 +190,17 @@ def test_celery_task_failure_maps_soft_time_limit(monkeypatch) -> None:
     )
 
     assert handled is True
-    assert error == "任务超过 30 分钟未完成，已自动放弃"
-    assert metadata == {"error_code": "TASK_TIMEOUT", "timeout_seconds": 30 * 60}
+    # 部署默认不再设墙钟上限，celery 软超时只能来自显式配置或上游限制，
+    # 因此文案不能说成「超过 30 分钟」。
+    assert error == "任务未在预期时间内完成，已自动放弃"
+    assert metadata == {"error_code": "TASK_TIMEOUT", "timeout_seconds": 0}
 
 
 def test_project_task_timeout_is_independent_from_celery_hard_limit(monkeypatch) -> None:
     celery_tasks = _import_celery_tasks(monkeypatch)
 
-    assert celery_tasks._project_task_timeout_seconds() == 30 * 60
+    # 默认无墙钟上限；需要时限的部署用 ST_PROJECT_TASK_TIMEOUT_S 显式配置。
+    assert celery_tasks._project_task_timeout_seconds() == 0
 
 
 def test_celery_task_failure_maps_cooperative_task_timeout(monkeypatch) -> None:

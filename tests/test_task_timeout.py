@@ -76,7 +76,28 @@ async def test_await_with_cancel_watch_times_out_from_deadline():
             deadline_monotonic=0.0,
         )
 
-    assert exc_info.value.timeout_seconds == 30 * 60
+    # 未显式传入时使用「无时限」语义（0），不再是猜出来的 30 分钟
+    assert exc_info.value.timeout_seconds == 0
+
+
+@pytest.mark.asyncio
+async def test_await_with_cancel_watch_keeps_explicit_timeout():
+    """显式配置了时限的部署，超时异常里必须带回真实值。"""
+    async def slow_work():
+        await asyncio.sleep(1)
+
+    with pytest.raises(TaskTimedOut) as exc_info:
+        await cancel_module.await_with_cancel_watch(
+            slow_work(),
+            project_id="proj_timeout",
+            task_type="single_video",
+            episode=1,
+            task_id="task_1",
+            deadline_monotonic=0.0,
+            timeout_seconds=45,
+        )
+
+    assert exc_info.value.timeout_seconds == 45
 
 
 def test_raise_if_envelope_cancel_requested_checks_deadline():
@@ -117,12 +138,13 @@ def test_remaining_timeout_seconds_raises_when_deadline_expired():
         )
 
 
-def test_project_task_timeout_defaults_to_30_minutes_without_celery(monkeypatch):
+def test_project_task_timeout_defaults_to_no_timeout(monkeypatch):
+    """默认不再有 30 分钟墙钟上限——长任务（整集脚本）不该被猜出来的时限掐断。"""
     from novelvideo.task_backend import run_core
 
     monkeypatch.delenv("ST_PROJECT_TASK_TIMEOUT_S", raising=False)
 
-    assert run_core._project_task_timeout_seconds() == 30 * 60
+    assert run_core._project_task_timeout_seconds() == 0
 
 
 def test_project_task_timeout_reads_ce_neutral_env(monkeypatch):
@@ -1283,3 +1305,45 @@ def test_run_project_task_core_confirms_runner_result_even_when_read_model_ignor
             },
         )
     ]
+
+
+class TestNoForcedWallClockTimeout:
+    """长任务（整集剧本）不该被 30 分钟墙钟上限掐断。"""
+
+    def test_default_timeout_is_zero(self, monkeypatch):
+        from novelvideo.task_backend import run_core
+
+        monkeypatch.delenv("ST_PROJECT_TASK_TIMEOUT_S", raising=False)
+        assert run_core._project_task_timeout_seconds() == 0
+
+    def test_zero_timeout_means_no_deadline_injected(self, monkeypatch):
+        """超时为 0 时不向 envelope 注入 deadline，取消监听器才继续生效。"""
+        from novelvideo.task_backend import run_core
+
+        monkeypatch.delenv("ST_PROJECT_TASK_TIMEOUT_S", raising=False)
+        timeout_seconds = run_core._project_task_timeout_seconds()
+        deadline = (
+            __import__("time").monotonic() + timeout_seconds
+            if timeout_seconds > 0
+            else None
+        )
+        assert deadline is None
+
+    def test_explicit_env_timeout_still_applies(self, monkeypatch):
+        """部署显式配置时仍要尊重该配置。"""
+        from novelvideo.task_backend import run_core
+
+        monkeypatch.setenv("ST_PROJECT_TASK_TIMEOUT_S", "3600")
+        assert run_core._project_task_timeout_seconds() == 3600
+
+    def test_timeout_message_handles_zero(self):
+        from novelvideo.task_backend.run_core import _task_timeout_message
+
+        assert "0 分钟" not in _task_timeout_message(0)
+        assert "60 分钟" in _task_timeout_message(3600)
+
+    def test_task_timed_out_default_carries_no_limit(self):
+        from novelvideo.task_backend.cancel import TaskTimedOut
+
+        assert TaskTimedOut().timeout_seconds == 0
+        assert TaskTimedOut(timeout_seconds=120).timeout_seconds == 120

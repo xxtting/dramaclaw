@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,8 +23,17 @@ WORKFLOW_ACTION_LANE_LIMITS = {"default": 3, "video": 3, "world": 1, "ffmpeg": 1
 # canvasChatCommands.ts: WORKFLOW_CAPACITY_POLL_INTERVAL_MS.
 WORKFLOW_CAPACITY_POLL_SECONDS = 2.0
 # canvasChatCommands.ts: DEFAULT_NODE_ACTION_TIMEOUT_MS (capacity wait and action timeout).
-WORKFLOW_ACTION_TIMEOUT_SECONDS = 30 * 60
-WORKFLOW_CAPACITY_TIMEOUT_SECONDS = 30 * 60
+#
+# ``0`` means "no wall-clock limit": the action runs until it finishes, the
+# lease is lost, or the user cancels. The previous hard-coded 1800s cut off
+# long renders with no actionable error. Set ``ST_FREEZONE_ACTION_TIMEOUT_S``
+# to a positive number to restore a budget.
+WORKFLOW_ACTION_TIMEOUT_SECONDS = float(
+    os.environ.get("ST_FREEZONE_ACTION_TIMEOUT_S", "0") or 0
+)
+WORKFLOW_CAPACITY_TIMEOUT_SECONDS = float(
+    os.environ.get("ST_FREEZONE_CAPACITY_TIMEOUT_S", "0") or 0
+)
 TEXT_INTERRUPTED_ERROR = "文本生成在接管前已发出，结果未知；为避免重复调用已停止，请重新发起"
 
 
@@ -233,7 +243,11 @@ async def drive_server_workflow_run(
                             return
                         track(renewed["run"])
                     for task, started in list(executing.items()):
-                        if (now() - started).total_seconds() >= WORKFLOW_ACTION_TIMEOUT_SECONDS:
+                        if (
+                            WORKFLOW_ACTION_TIMEOUT_SECONDS > 0
+                            and (now() - started).total_seconds()
+                            >= WORKFLOW_ACTION_TIMEOUT_SECONDS
+                        ):
                             timed_out.add(task)
                             task.cancel()
         except (ServerWorkflowLeaseLost, store.WorkflowRunLeaseConflict):
@@ -292,7 +306,11 @@ async def drive_server_workflow_run(
                         capacity = await runner.lane_capacity(lane)
                         if capacity is None or capacity > 0:
                             break
-                        if (now() - started).total_seconds() >= WORKFLOW_CAPACITY_TIMEOUT_SECONDS:
+                        if (
+                            WORKFLOW_CAPACITY_TIMEOUT_SECONDS > 0
+                            and (now() - started).total_seconds()
+                            >= WORKFLOW_CAPACITY_TIMEOUT_SECONDS
+                        ):
                             await update(status="failed", error="workflow lane capacity timed out")
                             return
                         if not waiting:
