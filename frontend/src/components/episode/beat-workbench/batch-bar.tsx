@@ -88,6 +88,12 @@ export function BatchBar({
   const detectIdentities = useDetectIdentities(project, episode);
   const generateAudio = useGenerateAudio(project, episode);
   const globalOptimize = useGlobalOptimize(project, episode);
+  // 「AI 改画」与「重新配色」都作用在草图上。本集一张草图都没有时，这两个
+  // 入口点了只会得到后端的「No sketches found」，不如直接在按钮上说明。
+  const hasSketches = useMemo(
+    () => beats.some((beat) => Boolean(beat.sketch_url)),
+    [beats],
+  );
   const globalOptimizeAssetRevision = useMemo(
     () =>
       beats
@@ -219,6 +225,12 @@ export function BatchBar({
     }
   };
   const handleAiDetect = async () => {
+    // 前置校验：本集还没有草图时，后端只会返回「没有草图」这类无信息量的错误。
+    // 与其让用户点一次再失败，不如在按钮上直接说明缺什么。
+    if (!hasSketches) {
+      toast.error(t("episode.workbench.batch.aiDetectNeedsSketches"));
+      return;
+    }
     const toastId = toast.loading(
       t("episode.workbench.batch.aiDetectRunning"),
     );
@@ -312,25 +324,46 @@ export function BatchBar({
               />
             </Button>
           )}
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => void handleAiDetect()}
-            disabled={detectIdentities.isPending}
-            className={TOOLBAR_CONTROL_CLASS}
-            title={t("episode.workbench.batch.aiDetectTooltip")}
-          >
-            {detectIdentities.isPending ? (
-              <Loader2 className="size-3 animate-spin" />
-            ) : (
-              <Wand2 className="size-3.5" />
-            )}
-            {t("episode.workbench.batch.aiDetect")}
-            <CreditCostInline
-              display={detectIdentitiesCostDisplay}
-              promotion={detectIdentitiesCost.data?.data.promotion}
+          <Tooltip>
+            <TooltipTrigger
+              delay={150}
+              closeDelay={150}
+              render={
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void handleAiDetect()}
+                  disabled={detectIdentities.isPending}
+                  aria-disabled={!hasSketches}
+                  className={cn(
+                    TOOLBAR_CONTROL_CLASS,
+                    !hasSketches && "opacity-60",
+                  )}
+                  title={
+                    hasSketches
+                      ? t("episode.workbench.batch.aiDetectTooltip")
+                      : t("episode.workbench.batch.aiDetectNeedsSketches")
+                  }
+                >
+                  {detectIdentities.isPending ? (
+                    <Loader2 className="size-3 animate-spin" />
+                  ) : (
+                    <Wand2 className="size-3.5" />
+                  )}
+                  {t("episode.workbench.batch.aiDetect")}
+                  <CreditCostInline
+                    display={detectIdentitiesCostDisplay}
+                    promotion={detectIdentitiesCost.data?.data.promotion}
+                  />
+                </Button>
+              }
             />
-          </Button>
+            <TooltipContent>
+              {hasSketches
+                ? t("episode.workbench.batch.aiDetectTooltip")
+                : t("episode.workbench.batch.aiDetectNeedsSketches")}
+            </TooltipContent>
+          </Tooltip>
           <Button
             size="sm"
             variant="ghost"
@@ -342,8 +375,16 @@ export function BatchBar({
               )
             }
             disabled={assignColors.isPending}
-            className={TOOLBAR_CONTROL_CLASS}
-            title={t("episode.workbench.batch.reassignColorsTooltip")}
+            aria-disabled={!hasSketches}
+            className={cn(
+              TOOLBAR_CONTROL_CLASS,
+              !hasSketches && "opacity-60",
+            )}
+            title={
+              hasSketches
+                ? t("episode.workbench.batch.reassignColorsTooltip")
+                : t("episode.workbench.batch.aiDetectNeedsSketches")
+            }
           >
             {assignColors.isPending ? (
               <Loader2 className="size-3 animate-spin" />

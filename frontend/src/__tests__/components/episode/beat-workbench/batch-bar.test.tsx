@@ -40,6 +40,8 @@ beforeAll(async () => {
                 aiOptimizeDesc: "确认生成全 Beat 视频提示词？",
                 aiDetect: "AI 检测",
                 aiDetectTooltip: "AI 检测",
+                aiDetectNeedsSketches:
+                  "本集还没有草图。请先在「草稿」视图生成草图，再执行「重新配色」与「AI 改画」。",
                 aiDetectRunning: "AI 检测中",
                 aiDetectEmpty: "无检测结果",
                 aiDetectSuccess:
@@ -122,6 +124,7 @@ const {
   regenerateSketchesMock,
   sketchStartMock,
   toastSuccessMock,
+  toastErrorMock,
   audioQuoteState,
 } = vi.hoisted(() => ({
   assignColorsMock: vi.fn(),
@@ -130,6 +133,7 @@ const {
   regenerateSketchesMock: vi.fn(),
   sketchStartMock: vi.fn(),
   toastSuccessMock: vi.fn(),
+  toastErrorMock: vi.fn(),
   audioQuoteState: { prereqErrors: [] as string[] },
 }));
 
@@ -322,7 +326,7 @@ vi.mock("sonner", () => ({
   toast: {
     loading: vi.fn(() => "toast-1"),
     success: toastSuccessMock,
-    error: vi.fn(),
+    error: toastErrorMock,
     info: vi.fn(),
     warning: vi.fn(),
   },
@@ -361,6 +365,7 @@ beforeEach(() => {
   });
   sketchStartMock.mockReset();
   toastSuccessMock.mockReset();
+  toastErrorMock.mockReset();
 });
 
 const DEFAULT_BEATS = [
@@ -580,6 +585,35 @@ describe("BatchBar", () => {
     expect(assignColorsMock).toHaveBeenCalledWith({ force: true });
     expect(toastSuccessMock).toHaveBeenCalledWith(
       "已分配 1 个身份、2 个道具",
+    );
+  });
+
+  it("blocks AI detect and reassign colors when the episode has no sketches", async () => {
+    const user = userEvent.setup();
+    const noSketchBeats = DEFAULT_BEATS.map((beat) => ({
+      ...beat,
+      sketch_url: null,
+    }));
+    render(
+      <I18nextProvider i18n={i18n}>
+        <BatchBar
+          project="demo"
+          episode={1}
+          beats={noSketchBeats}
+          videoBackend="seedance"
+          sketchAspectRatio="2:3"
+          onSketchAspectRatioChange={vi.fn()}
+        />
+      </I18nextProvider>,
+    );
+
+    // 没有草图时不该发起请求——后端只会回「没有草图」这种无信息量的错误。
+    const aiDetectButton = screen.getByRole("button", { name: "AI 检测" });
+    await user.click(aiDetectButton);
+
+    expect(detectIdentitiesMock).not.toHaveBeenCalled();
+    expect(toastErrorMock).toHaveBeenCalledWith(
+      "本集还没有草图。请先在「草稿」视图生成草图，再执行「重新配色」与「AI 改画」。",
     );
   });
 

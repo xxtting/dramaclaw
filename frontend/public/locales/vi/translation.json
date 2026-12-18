@@ -4515,6 +4515,7 @@
         "batchRenderStarted": "Đã bắt đầu render",
         "aiDetect": "AI nhận diện",
         "aiDetectTooltip": "Dùng thị giác AI để nhận diện nhân vật được tô màu nào xuất hiện trong từng phác thảo",
+        "aiDetectNeedsSketches": "Tập này chưa có phác thảo. Hãy tạo phác thảo ở chế độ «Bản nháp» trước, rồi chạy «Gán lại màu» và «Vẽ lại bằng AI».",
         "aiDetectRunning": "AI đang nhận diện nhân vật...",
         "aiDetectSuccess": "AI nhận diện xong: {{beats}} beat, {{ids}} tạo hình, {{props}} đạo cụ",
         "aiDetectEmpty": "AI không nhận diện được gì",

@@ -6210,7 +6210,11 @@ async def detect_sketch_identities(
 
     beats = await store.get_beats_as_dicts(episode_num)
     if not beats:
-        return {"ok": False, "error": f"No beats found for episode {episode_num}"}
+        return {
+            "ok": False,
+            "error": f"第 {episode_num} 集还没有分镜（Beat）数据，无法进行 AI 改画。请先完成剧本拆分。",
+            "error_code": "NO_BEATS",
+        }
 
     color_map = dict(store.get_sketch_colors(episode_num) or {})
     script_data_for_fallback = None
@@ -6221,7 +6225,11 @@ async def detect_sketch_identities(
         except Exception:
             script_data_for_fallback = None
     if not color_map:
-        return {"ok": False, "error": "No sketch colors assigned. Call assign-colors first"}
+        return {
+            "ok": False,
+            "error": "本集还没有为角色/道具分配颜色标记，无法进行 AI 改画。请先点击「重新配色」。",
+            "error_code": "NO_SKETCH_COLORS",
+        }
 
     episode_obj = _episode_from_store_or_none(store, episode_num)
     runtime_prop_menu = await _runtime_prop_menu_with_global_props(store, episode_obj, beats)
@@ -6263,7 +6271,17 @@ async def detect_sketch_identities(
             frame_items.append((beat_number, str(candidate)))
 
     if not frame_items:
-        return {"ok": False, "error": "No sketches found"}
+        # 前端会原样展示这个 error，英文对用户没有指导意义。写清楚缺什么、
+        # 下一步做什么，避免用户以为功能坏了。
+        return {
+            "ok": False,
+            "error": (
+                f"本集还没有草图，无法进行 AI 改画。"
+                f"请先生成草图（草稿视图 → 生成草图），再执行「重新配色」与「AI 改画」。"
+            ),
+            "error_code": "NO_SKETCHES",
+            "sketches_dir": str(sketches_dir),
+        }
 
     def _grid_shape(count: int) -> tuple[int, int]:
         if count <= 1:

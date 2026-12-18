@@ -4632,6 +4632,7 @@
         "batchRenderStarted": "Render started",
         "aiDetect": "AI detect",
         "aiDetectTooltip": "Use AI vision to detect which colored characters appear in each sketch",
+        "aiDetectNeedsSketches": "This episode has no sketches yet. Generate sketches in the Draft view first, then run “Reassign Colors” and “AI Redraw”.",
         "aiDetectRunning": "AI detecting characters...",
         "aiDetectSuccess": "AI detect complete: {{beats}} beats, {{ids}} identities, {{props}} props",
         "aiDetectEmpty": "AI returned no detections",

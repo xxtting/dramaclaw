@@ -4632,6 +4632,7 @@
         "batchRenderStarted": "렌더링을 시작했습니다",
         "aiDetect": "AI 감지",
         "aiDetectTooltip": "AI가 각 스케치에 등장하는 캐릭터를 색상으로 식별합니다",
+        "aiDetectNeedsSketches": "이 회차에는 아직 스케치가 없습니다. 먼저 「초안」에서 스케치를 생성한 뒤 「색상 재지정」과 「AI 다시 그리기」를 실행하세요.",
         "aiDetectRunning": "AI가 캐릭터를 감지하는 중...",
         "aiDetectSuccess": "AI 감지 완료: 비트 {{beats}}개, 외형 {{ids}}개, 소품 {{props}}개",
         "aiDetectEmpty": "AI가 감지한 항목이 없습니다",

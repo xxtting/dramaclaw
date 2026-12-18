@@ -4632,6 +4632,7 @@
         "batchRenderStarted": "Renderização iniciada",
         "aiDetect": "Deteção por IA",
         "aiDetectTooltip": "Utilizar a visão de IA para detetar que personagens assinaladas por cores aparecem em cada esboço",
+        "aiDetectNeedsSketches": "Este episódio ainda não tem esboços. Gere primeiro os esboços na vista «Rascunho» e depois execute «Reatribuir cores» e «Redesenho com IA».",
         "aiDetectRunning": "IA a detetar personagens...",
         "aiDetectSuccess": "Deteção por IA concluída: {{beats}} beats, {{ids}} identidades, {{props}} adereços",
         "aiDetectEmpty": "A IA não devolveu deteções",

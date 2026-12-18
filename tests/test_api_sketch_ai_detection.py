@@ -424,3 +424,57 @@ def test_detect_identities_marks_missing_ai_panel_result_as_no_character_and_no_
     assert body["data"]["prop_detections"] == {"1": ["__NO_PROP__"]}
     assert store.identity_writes == {1: ["__NO_CHARACTER__"]}
     assert store.prop_writes == {1: ["__NO_PROP__"]}
+
+
+def test_detect_identities_without_sketches_returns_actionable_error(
+    monkeypatch,
+    tmp_path,
+):
+    """本集没有草图时，错误必须说清缺什么、下一步做什么。
+
+    之前返回英文的 "No sketches found"，前端原样弹给用户，完全无法指导。
+    """
+    store = _DetectStore([{"beat_number": 1, "visual_description": "{{Hero_Main}}"}])
+    calls: list[int] = []
+    # 故意不写任何草图文件
+    client = _client(monkeypatch, tmp_path, store, calls)
+
+    response = client.post(
+        "/api/v1/projects/demo/episodes/1/sketches/detect-identities"
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["ok"] is False
+    assert body["error_code"] == "NO_SKETCHES"
+    assert "草图" in body["error"]
+    assert "重新配色" in body["error"]
+    assert "AI 改画" in body["error"]
+    # 没有草图就不该发起模型调用
+    assert calls == []
+
+
+def test_detect_identities_without_sketch_colors_returns_actionable_error(
+    monkeypatch,
+    tmp_path,
+):
+    """没有颜色标记时，错误应指向「重新配色」这一步。"""
+    store = _DetectStore(
+        [{"beat_number": 1, "visual_description": "{{Hero_Main}}"}],
+        sketch_colors={},
+        script_sketch_colors={},
+    )
+    calls: list[int] = []
+    _write_sketch(tmp_path, 1)
+    client = _client(monkeypatch, tmp_path, store, calls)
+
+    response = client.post(
+        "/api/v1/projects/demo/episodes/1/sketches/detect-identities"
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["ok"] is False
+    assert body["error_code"] == "NO_SKETCH_COLORS"
+    assert "重新配色" in body["error"]
+    assert calls == []

@@ -4632,6 +4632,7 @@
         "batchRenderStarted": "渲染 已启动",
         "aiDetect": "AI 检测",
         "aiDetectTooltip": "用 AI 视觉识别草图中的角色颜色",
+        "aiDetectNeedsSketches": "本集还没有草图。请先在「草稿」视图生成草图，再执行「重新配色」与「AI 改画」。",
         "aiDetectRunning": "AI 角色检测中...",
         "aiDetectSuccess": "AI 检测完成：{{beats}} 个 beat，共 {{ids}} 个身份、{{props}} 个道具",
         "aiDetectEmpty": "AI 未返回检测结果",
