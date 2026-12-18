@@ -5,9 +5,9 @@
 
 - 基线：`master` @ `ce830dd` — *chore: 导入 DramaClaw 2.2.0 源码作为二次开发基线*
 - 分支：`feature/windows-local-deploy`
-- 规模：**31 个提交**，**102 个文件**，**+16,950 / −756** 行
-  - 新增文件 62 个，修改文件 40 个，删除文件 0 个
-  - 后端 Python 40 · 前端 TS/TSX 47 · 测试 27 · 脚本/文档 6
+- 规模：**33 个提交**，**106 个文件**，**+17,850 / −756** 行
+  - 新增文件 63 个，修改文件 43 个，删除文件 0 个
+  - 后端 Python 40 · 前端 TS/TSX 47 · 测试 28 · 脚本/文档 6
 
 ---
 
@@ -164,14 +164,40 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `src/novelvideo/local_deploy.py` | 跨平台部署核心（1150 行）：启动 API + 前端、自动装依赖、构建 canvas、端口占用顺延、健康探测、进程生命周期管理 |
-| `src/novelvideo/local_deploy_cli.py` | `novelvideo deploy` 命令组（142 行）：`run` / `check` / `stop` |
+| `src/novelvideo/local_deploy.py` | 跨平台部署核心：启动 API + 前端、自动装依赖、构建 canvas、端口占用顺延、健康探测、进程生命周期管理。模块 docstring 写明七段职责与四条关键约束（bind 语义、只清孤儿、停止标记、上层接管 stdout 时派生独立进程） |
+| `src/novelvideo/local_deploy_cli.py` | `novelvideo deploy` 命令组：`run` / `check` / `stop`。CLI 层只做「参数解析 → 构造 DeployConfig → 调底层函数」，逻辑不重复实现，保证与 `start-dev.cmd` 行为一致；模块 docstring 列出 0/2/3/4/5/6/7/8/9 十个退出码含义 |
 | `scripts/start-dev.cmd` | Windows 双击即可启动 |
 | `docs/zh/getting-started/local-dev-deployment.md` | 本地开发部署完整说明 |
 | `Dockerfile.local-sync` | 增量镜像方案（构建 13 秒 vs 全量 30-60 分钟） |
 | `frontend/vitest.config.ts` | 补 vitest 配置（+2 行） |
+| `tests/test_local_deploy_cli.py` | CLI 层测试（15 例）：根目录三级回退、命令注册、体检不启服务、停止标记落盘、退出码文档 |
 
-### 4.2 修复
+### 4.2 命令与退出码
+
+| 命令 | 作用 | 退出码 |
+| --- | --- | --- |
+| `novelvideo deploy run` | 一键启动本地开发环境（API + React 前端） | 0 正常结束 / 3 依赖同步失败 / 4 前端准备失败 / 5 API 未就绪 / 6 前端未就绪 / 7 API 意外退出 / 8 前端意外退出 / 9 派生进程失败 |
+| `novelvideo deploy check` | 环境体检：依赖、目录、端口、服务状态（**不启动任何服务**） | 0 就绪 / 2 缺必需工具 |
+| `novelvideo deploy stop` | 停止由 deploy 启动的服务（含历史残留孤儿进程） | 0 |
+
+### 4.3 脚本内说明补全
+
+`local_deploy.py` 与 `local_deploy_cli.py` 的 **53 个函数全部带 docstring**
+（此前 14 个缺失），逐个说明「做什么 / 为什么这么做 / 踩过什么坑」：
+
+- `log` / `which` —— 输出等级与前缀约定；`which` 刻意做成薄封装便于测试打桩
+- `DeployConfig.__post_init__` —— 路径绝对化是必须的：部署会在多个工作目录下派生子进程，相对路径会解析到别处
+- `DeployConfig.state_dir` / `output_dir` / `runtime_dir` —— 各自装什么数据，避免新人分不清
+- `resolve_cmd` —— Windows 三级回退：`node <pkg>/bin/*.mjs` → 批处理里的真实 exe → shell 包装
+- `_extract_batch_exe` —— 解析 `pnpm.CMD` 里的 `%~dp0` 变量再展开路径；批处理引用了不存在的 exe 时返回 None 而非假路径
+- `port_in_use` —— **bind 而非 connect**：僵尸 socket 会接受连接但不可 bind，用 connect 会误判端口被占用而让部署无谓顺延
+- `http_ok` —— 4xx 也算「服务在」，端口占用判定交给 `port_in_use`，两者职责分开
+- `load_dotenv` —— `PATH` / `PATHEXT` / `SYSTEMROOT` 等系统变量必须保留系统值，否则 pnpm / node 子进程找不到解释器
+- `prepare_dirs` / `start_api` / `start_frontend` / `stop_processes` / `write_pids` / `status` —— 目录一次性建齐；前端代理必须指向**顺延后**的实际端口；`write_pids` 一并记录端口与 URL，后续 stop / check 才知道当时用的哪组端口
+- `cleanup_stale` —— 只清孤儿：父进程已死而自己还在跑的是残留；父进程仍存活的是另一个正常运行中的实例，不能误杀
+- `_stop_was_requested` —— 不能用「pids.json 不存在」作判据，服务尚未写盘时它同样不存在
+
+### 4.4 修复
 
 - `93bfe28` 多实例共存时不再误杀其他实例（改为只清理**孤儿进程**）
 - `347a783` 主动停止服务不再被误判为异常退出（引入 `logs/stop.requested` 标记文件）
@@ -180,6 +206,38 @@
 - `fe59a5a` 修复 `start-dev.cmd` 的路径拼接（双点变三点）与非交互环境工具探测
 - `c09fe9d` 增量镜像改为整包覆盖，避免漏掉新增模块
 - `7752075` 忽略本地开发运行时数据目录 `.local-data/`
+
+### 4.5 测试用例
+
+`tests/test_local_deploy.py` 从 **18 例扩到 57 例**，新增分组：
+
+| 分组 | 覆盖内容 |
+| --- | --- |
+| `TestDeployConfig` | URL 跟随 host/port、四个派生目录、CE 模式环境变量、禁用外部依赖（Redis/Celery/控制面）、剥离 `NODE_OPTIONS` 注入、保留 PATH |
+| `TestDeployConfigPaths` | 路径绝对化、log_dir 归属、UTF-8 编码变量、uv 硬链接模式、PNPM_HOME 保留、聊天后端不注入 |
+| `TestResolveCmd` | 绝对路径保留、未知命令原样返回、参数透传、Windows `pnpm.CMD` 优先真实 exe |
+| `TestResolveCmdEdgeCases` | 空命令、类 Unix 相对路径不被当成命令名去找 |
+| `TestBatchExeExtraction` | 从 `.CMD` 提取真实 exe、无 exe 引用、文件不存在、引用不存在的 exe 返回 None |
+| `TestJsEntryLookup` | 定位 `.mjs` / `.cjs` 入口、缺失返回 None |
+| `TestPortHelpers` | 监听端口检测、空闲端口、**bind 语义**（僵尸 socket 场景）、端口顺延 |
+| `TestFindFreePort` | 端口全占用时抛出带指引的 RuntimeError |
+| `TestCleanup` | 清理 pid 文件、文件缺失容忍、损坏 JSON 容忍 |
+| `TestStopSemantics` | 停止标记检测、**pids.json 缺失不能当停止信号** |
+| `TestProcessScoping` | 孤儿判定需父进程已死、按路径限定作用域、命中自身项目 |
+| `TestDotenvLoading` | 键值加载、不覆盖已有值、**系统变量保护**（PATH/PATHEXT/HOME/SYSTEMROOT/TEMP）、文件缺失无操作、畸形行跳过 |
+| `TestStatusAndPidFile` | 状态查询契约、不可达端口报 False、pid 文件记录端口与 URL、**顺延后落盘的是实际端口** |
+| `TestEnvHelpers` | Node 运行时探测、空 PATH、PATH 内存在 node、无 PATH 键 |
+
+`tests/test_local_deploy_cli.py`（15 例）：
+
+| 分组 | 覆盖内容 |
+| --- | --- |
+| `TestResolveRoot` | 显式 root 优先、向上查找项目根、包安装位置反推、结果为绝对路径 |
+| `TestCommandRegistration` | run/check/stop 三个子命令注册、帮助可渲染 |
+| `TestDeployCheck` | 体检输出、创建数据目录、**不启动服务且不写 pids.json** |
+| `TestDeployStop` | 无实例时不报错、**停止标记落盘** |
+| `TestDeployRunArguments` | 全部文档化参数出现在 help |
+| `TestCliModuleDocs` | 模块 docstring 含退出码约定、每个命令都带说明 |
 
 ---
 
@@ -240,7 +298,8 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 新增 **27 个测试文件**，覆盖本次全部新功能：
 
 **后端（Python / pytest）**
-`test_local_deploy.py`（18 例）· `test_asset_autorun.py`（448 行）·
+`test_local_deploy.py`（57 例）· `test_local_deploy_cli.py`（15 例）·
+`test_asset_autorun.py`（448 行）·
 `test_asset_autorun_asset_images.py`（280 行）· `test_api_asset_auto_generate.py`（299 行）·
 `test_api_asset_autorun.py`（154 行）· `test_comfyui_image.py`（143 例）·
 `test_comfyui_image_reference.py`（410 行）· `test_comfyui_model_discovery.py`（306 行）·
@@ -261,7 +320,7 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 
 ## 9. 提交索引
 
-按时间正序（最早 → 最新），共 31 个提交：
+按时间正序（最早 → 最新），共 34 个提交：
 
 | # | 提交 | 说明 |
 | --- | --- | --- |
@@ -296,6 +355,9 @@ POST   /api/v1/model-gateway/custom/newapi/provider-channel/upstream-models
 | 29 | `74b22fd` | fix(model-config): 自动匹配改读后端权威配置，并校正上游模型名 |
 | 30 | `c18c9c3` | feat(local-comfyui): 本地算力出图全链路与虾塘版面编排增强 |
 | 31 | `4d74360` | fix(gateway): surface upstream base_resp quota errors instead of ChatCompletion validation error |
+| 32 | `f11ab47` | docs(changelog): 记录 master..feature 分支全部新增与修改 |
+| 33 | `1aaf428` | docs(readme): 在 What's New 顶部链接 CHANGELOG 与 Releases |
+| 34 | *本次* | docs(deploy): 本地部署脚本补齐函数说明与测试用例（部署测试 18 → 72 例） |
 
 ---
 

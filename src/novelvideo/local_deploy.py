@@ -9,6 +9,33 @@
 - 端口占用自动探测并给出可读诊断
 
 设计目标：**新人 clone 下来跑一条命令就能开发**，不需要读文档猜环境变量。
+
+模块结构
+--------
+
+============================  ==========================================
+段落                          职责
+============================  ==========================================
+``DeployConfig``              一次部署的全部参数与派生路径、环境变量
+基础工具                      日志、可执行文件解析、端口探测、健康等待
+环境检查                      必需/可选工具体检、聊天后端决策
+依赖准备                      ``uv sync``、``pnpm install``、canvas 构建
+服务启动                      API 与前端子进程的拉起与日志落盘
+进程管理                      停止、端口监听者定位、孤儿进程清理
+主流程                        内联部署 / 派生独立进程部署
+============================  ==========================================
+
+关键约束
+--------
+
+1. **端口判定用 bind，不用 connect**。进程退出后残留的僵尸 socket 仍会
+   接受连接，用 connect 会误判端口被占用，让部署无谓顺延端口。
+2. **只清理孤儿进程**。父进程已死而自己还在跑的才是残留；父进程仍存活的
+   属于另一个正常运行中的实例，不能误杀，那种情况靠端口顺延处理。
+3. **主动停止用标记文件判定**，不能用 "pids.json 不存在"——服务尚未写盘时
+   它同样不存在。
+4. **上层接管 stdout 时派生独立进程**。``uv run`` / CI 会接管子进程输出，
+   前端工具链在那种管道下会卡住不监听端口。
 """
 
 from __future__ import annotations
@@ -63,28 +90,38 @@ class DeployConfig:
     log_dir: Path = field(init=False)
 
     def __post_init__(self) -> None:
+        """把 root / data_root 规整为绝对路径，并派生日志目录。
+
+        绝对化是必须的：部署流程会在多个工作目录下派生子进程，相对路径
+        在子进程里会解析到别处，导致状态目录和日志散落。
+        """
         self.root = Path(self.root).resolve()
         self.data_root = Path(self.data_root).resolve()
         self.log_dir = self.data_root / "logs"
 
     @property
     def api_url(self) -> str:
+        """后端 API 的基地址（不带尾斜杠）。"""
         return f"http://{self.host}:{self.api_port}"
 
     @property
     def fe_url(self) -> str:
+        """前端 dev server 的基地址（不带尾斜杠）。"""
         return f"http://{self.host}:{self.fe_port}"
 
     @property
     def state_dir(self) -> Path:
+        """SQLite 状态库目录（Cognee / 剧本 / 身份等持久化数据）。"""
         return self.data_root / "state"
 
     @property
     def output_dir(self) -> Path:
+        """生成物输出目录（图片、视频、音频、剧本导出等）。"""
         return self.data_root / "output"
 
     @property
     def runtime_dir(self) -> Path:
+        """运行时临时目录（锁文件、任务中间态、缓存）。"""
         return self.data_root / "runtime"
 
     def env(self) -> dict[str, str]:
@@ -139,11 +176,21 @@ class DeployConfig:
 
 
 def log(msg: str, level: str = "info") -> None:
+    """统一的部署日志输出。
+
+    等级决定前缀：``info`` 无前缀，``warn``/``error``/``ok`` 各带中文标记。
+    强制 flush 是为了在管道/重定向场景下也能实时看到进度。
+    """
     prefix = {"info": "", "warn": "[警告] ", "error": "[错误] ", "ok": "[完成] "}.get(level, "")
     print(f"{prefix}{msg}", flush=True)
 
 
 def which(name: str) -> Optional[str]:
+    """在当前 PATH 中查找可执行文件；找不到返回 None。
+
+    刻意不用 ``shutil.which`` 的缓存版本语义，这里只是一层薄封装，
+    便于测试打桩替换。
+    """
     return shutil.which(name)
 
 
@@ -439,6 +486,11 @@ def ensure_frontend_env(cfg: DeployConfig, env: dict[str, str]) -> bool:
 
 
 def prepare_dirs(cfg: DeployConfig) -> None:
+    """创建部署所需的数据目录（幂等）。
+
+    一次性建齐 data_root / state / output / runtime / logs，避免后续
+    各模块首次写入时因目录缺失而失败。
+    """
     for d in (cfg.data_root, cfg.state_dir, cfg.output_dir, cfg.runtime_dir, cfg.log_dir):
         d.mkdir(parents=True, exist_ok=True)
 
@@ -557,6 +609,10 @@ def _api_command(cfg: DeployConfig, env: dict[str, str]) -> list[str]:
 
 
 def start_api(cfg: DeployConfig, env: dict[str, str]) -> Optional[subprocess.Popen]:
+    """启动后端 API 服务进程。
+
+    返回 Popen 句柄供后续等待就绪与停止使用；启动失败返回 None。
+    """
     cmd = _api_command(cfg, env)
     proc = _spawn(cmd, cfg.root, env, cfg.log_dir / "api.log",
                   f"启动 API -> {cfg.api_url}")
@@ -583,6 +639,11 @@ def _vite_command(cfg: DeployConfig) -> list[str]:
 
 
 def start_frontend(cfg: DeployConfig, env: dict[str, str]) -> Optional[subprocess.Popen]:
+    """启动前端 dev server 进程。
+
+    前端代理必须指向 API 的**实际**端口——端口被占用时部署流程会顺延，
+    所以这里用 cfg 顺延后的值构造 ``VITE_API_URL``，而不是默认值。
+    """
     frontend = cfg.root / "frontend"
     fe_env = dict(env)
     # API 端口可能因占用被顺延，前端代理必须指向实际端口
@@ -601,6 +662,12 @@ def start_frontend(cfg: DeployConfig, env: dict[str, str]) -> Optional[subproces
 
 
 def stop_processes(procs: Iterable[Optional[subprocess.Popen]]) -> None:
+    """停止一批子进程（跳过 None 与已退出的进程）。
+
+    Windows 用 ``taskkill /T`` 连同子孙进程一起结束；其它平台先 SIGTERM，
+    10 秒未退出再 SIGKILL。任何异常都吞掉——停止流程不应因单个进程
+    失败而中断。
+    """
     for proc in procs:
         if proc is None or proc.poll() is not None:
             continue
@@ -930,6 +997,11 @@ def _kill_orphans_of(pid: int) -> list[int]:
 
 def write_pids(cfg: DeployConfig, api: Optional[subprocess.Popen],
                fe: Optional[subprocess.Popen]) -> None:
+    """把本次部署的进程信息与实际端口写入 ``pids.json``。
+
+    除 PID 外一并记录端口与 URL，因为端口可能被顺延——后续的
+    ``deploy stop`` / ``deploy check`` 需要靠它知道当时用的是哪组端口。
+    """
     pids = {
         "api": api.pid if api else None,
         "frontend": fe.pid if fe else None,
@@ -944,6 +1016,11 @@ def write_pids(cfg: DeployConfig, api: Optional[subprocess.Popen],
 
 
 def status(cfg: DeployConfig) -> dict:
+    """查询当前服务状态。
+
+    返回 ``api`` / ``frontend`` 两个布尔值（HTTP 可达即视为在运行）
+    以及两个基地址，供 ``deploy check`` 与调用方展示。
+    """
     return {
         "api": http_ok(f"{cfg.api_url}/api/v1/config"),
         "frontend": http_ok(cfg.fe_url),

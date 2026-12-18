@@ -2,9 +2,33 @@
 
 新增命令：
 
-- ``novelvideo deploy``      一键起本地开发环境（API + 前端）
-- ``novelvideo dev-check``   只做环境体检，不启动服务
-- ``novelvideo dev-stop``    停止由 deploy 启动的服务
+- ``novelvideo deploy run``    一键起本地开发环境（API + 前端）
+- ``novelvideo deploy check``  只做环境体检，不启动服务
+- ``novelvideo deploy stop``   停止由 deploy 启动的服务
+
+设计取舍
+--------
+
+CLI 层只做三件事：**参数解析 → 构造 :class:`DeployConfig` → 调底层函数**。
+所有实际逻辑（进程拉起、端口顺延、残留清理）都在
+:mod:`novelvideo.local_deploy` 里，CLI 不重复实现，保证
+``novelvideo deploy`` 与 ``scripts/start-dev.cmd`` 行为一致。
+
+退出码约定（脚本与 CI 依赖）：
+
+=====  ==============================================
+码    含义
+=====  ==============================================
+0     正常结束（含 ``deploy stop`` 触发的主动停止）
+2     环境体检未通过（缺少必需工具）
+3     Python 依赖同步失败
+4     前端依赖准备失败
+5     API 未在超时内就绪
+6     前端未在超时内就绪
+7     API 进程意外退出
+8     前端进程意外退出
+9     派生独立进程失败
+=====  ==============================================
 """
 
 from __future__ import annotations
@@ -37,7 +61,16 @@ deploy_app = typer.Typer(
 
 
 def _resolve_root(root: Optional[str]) -> Path:
-    """定位项目根目录：显式参数 > 向上查找 pyproject.toml > 当前目录。"""
+    """定位项目根目录：显式参数 > 向上查找 pyproject.toml > 当前目录。
+
+    三级回退：
+
+    1. 命令行显式传入的 ``--root``
+    2. 从当前目录向上找同时含 ``pyproject.toml`` 与 ``src/`` 的祖先目录
+    3. 从包安装位置反推（``src/novelvideo/local_deploy_cli.py`` 上溯三层）
+
+    第 3 级用于「已 pip install 但在别的目录执行」的场景。
+    """
     if root:
         return Path(root).resolve()
     here = Path.cwd().resolve()
